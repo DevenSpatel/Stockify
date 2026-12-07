@@ -50,7 +50,7 @@
             </div>
             <div class="bg-surface-subtle px-5 py-3.5">
                 <p class="text-xs font-medium uppercase tracking-wider text-ink-muted">Inventory Purchase Value</p>
-                <p class="mt-1 font-mono text-lg font-semibold text-ink">{{ number_format($summary['total_purchase_value'], 2) }}</p>
+                <p class="mt-1 font-mono text-lg font-semibold text-ink">{{ \App\Support\Currency::format($summary['total_purchase_value']) }}</p>
             </div>
         </div>
 
@@ -118,13 +118,13 @@
                                     {{ number_format($product->quantity) }}
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs text-ink-muted">
-                                    {{ number_format((float) $product->purchase_price, 2) }}
+                                    {{ \App\Support\Currency::format($product->purchase_price) }}
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs text-ink-muted">
-                                    {{ number_format((float) $product->selling_price, 2) }}
+                                    {{ \App\Support\Currency::format($product->selling_price) }}
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs font-medium text-ink">
-                                    {{ number_format($purchaseValue, 2) }}
+                                    {{ \App\Support\Currency::format($purchaseValue) }}
                                 </td>
                             </tr>
                         @endforeach

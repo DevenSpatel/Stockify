@@ -18,4 +18,20 @@ return [
         'password' => env('ADMIN_PASSWORD'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Currency & Monetary Formatting
+    |--------------------------------------------------------------------------
+    |
+    | Defines the application currency and Indian numbering system locale
+    | used across catalog pricing, valuation metrics, and report exports.
+    |
+    */
+
+    'currency' => [
+        'code' => 'INR',
+        'symbol' => '₹',
+        'locale' => 'en_IN',
+    ],
+
 ];

@@ -163,12 +163,12 @@
             <tr>
                 <td>
                     <div class="summary-label">Total Inventory Purchase Value</div>
-                    <div class="summary-value">{{ number_format($summary['total_purchase_value'], 2) }}</div>
+                    <div class="summary-value">{{ \App\Support\Currency::format($summary['total_purchase_value']) }}</div>
                     <div class="summary-sub">Estimated cost basis of stock on hand</div>
                 </td>
                 <td>
                     <div class="summary-label">Total Potential Selling Value</div>
-                    <div class="summary-value accent">{{ number_format($summary['total_selling_value'], 2) }}</div>
+                    <div class="summary-value accent">{{ \App\Support\Currency::format($summary['total_selling_value']) }}</div>
                     <div class="summary-sub">Estimated catalog value at selling price</div>
                 </td>
                 <td>
@@ -188,7 +188,7 @@
             <strong>Calculation Methodology:</strong>
             Total Inventory Purchase Value = Sum of (Current Quantity &times; Purchase Price).
             Total Potential Selling Value = Sum of (Current Quantity &times; Selling Price).
-            Zero-quantity SKUs contribute 0.00 to both totals. Figures reflect estimated current stock valuation, not realized sales revenue or profit.
+            Zero-quantity SKUs contribute {{ \App\Support\Currency::format(0) }} to both totals. Figures reflect estimated current stock valuation, not realized sales revenue or profit.
         </div>
 
         @if ($categoryBreakdown->isNotEmpty())
@@ -209,8 +209,8 @@
                             <td class="bold">{{ $categoryRow->name }}</td>
                             <td class="num mono">{{ number_format($categoryRow->sku_count) }}</td>
                             <td class="num mono">{{ number_format($categoryRow->total_units) }}</td>
-                            <td class="num mono">{{ number_format($categoryRow->purchase_value, 2) }}</td>
-                            <td class="num mono bold">{{ number_format($categoryRow->selling_value, 2) }}</td>
+                            <td class="num mono">{{ \App\Support\Currency::format($categoryRow->purchase_value) }}</td>
+                            <td class="num mono bold">{{ \App\Support\Currency::format($categoryRow->selling_value) }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -248,10 +248,10 @@
                             <td>{{ $product->category?->name ?? '—' }}</td>
                             <td>{{ $product->supplier?->name ?? '—' }}</td>
                             <td class="num mono">{{ number_format($product->quantity) }}</td>
-                            <td class="num mono">{{ number_format((float) $product->purchase_price, 2) }}</td>
-                            <td class="num mono">{{ number_format((float) $product->selling_price, 2) }}</td>
-                            <td class="num mono bold">{{ number_format($purchaseValue, 2) }}</td>
-                            <td class="num mono bold">{{ number_format($sellingValue, 2) }}</td>
+                            <td class="num mono">{{ \App\Support\Currency::format($product->purchase_price) }}</td>
+                            <td class="num mono">{{ \App\Support\Currency::format($product->selling_price) }}</td>
+                            <td class="num mono bold">{{ \App\Support\Currency::format($purchaseValue) }}</td>
+                            <td class="num mono bold">{{ \App\Support\Currency::format($sellingValue) }}</td>
                         </tr>
                     @endforeach
                 </tbody>

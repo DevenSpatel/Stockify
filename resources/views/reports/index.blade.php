@@ -84,7 +84,7 @@
                     Current inventory purchase value and potential selling value by category and SKU with methodology notes.
                 </p>
                 <p class="mt-4 font-mono text-xs font-medium text-ink">
-                    Cost: {{ number_format($summary['total_purchase_value'], 2) }} &middot; Selling: {{ number_format($summary['total_selling_value'], 2) }}
+                    Cost: {{ \App\Support\Currency::format($summary['total_purchase_value']) }} &middot; Selling: {{ \App\Support\Currency::format($summary['total_selling_value']) }}
                 </p>
             </a>
         </div>

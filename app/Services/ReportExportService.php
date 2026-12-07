@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\StockTransactionType;
+use App\Support\Currency;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder as BaseQueryBuilder;
@@ -41,10 +42,10 @@ class ReportExportService
             'Quantity',
             'Low Stock Threshold',
             'Stock Status',
-            'Purchase Price',
-            'Selling Price',
-            'Inventory Purchase Value',
-            'Potential Selling Value',
+            'Purchase Price (INR)',
+            'Selling Price (INR)',
+            'Inventory Purchase Value (INR)',
+            'Potential Selling Value (INR)',
             'Last Updated',
         ];
 
@@ -358,7 +359,7 @@ class ReportExportService
                 foreach ($cells as $cell) {
                     $csvRow[] = match ($cell['type']) {
                         'int' => (string) (int) $cell['value'],
-                        'currency' => number_format((float) $cell['value'], 2, '.', ''),
+                        'currency' => Currency::format($cell['value']),
                         default => $this->sanitizeSpreadsheetText((string) $cell['value']),
                     };
                 }
@@ -403,7 +404,7 @@ class ReportExportService
             fontBold: true,
             backgroundColor: 'EAECE9',
         );
-        $currencyStyle = new Style(format: '0.00');
+        $currencyStyle = new Style(format: '[$₹-4009]#,##,##0.00');
         $integerStyle = new Style(format: '#,##0');
 
         $headerCells = array_map(

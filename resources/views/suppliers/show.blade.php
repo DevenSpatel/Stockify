@@ -136,7 +136,7 @@
                                 </td>
                                 <td class="px-5 py-3 text-ink-muted">{{ $product->category?->name ?? '—' }}</td>
                                 <td class="px-5 py-3 text-right font-mono text-xs text-ink">{{ $product->quantity }}</td>
-                                <td class="px-5 py-3 text-right font-mono text-xs text-ink">{{ number_format((float) $product->purchase_price, 2) }}</td>
+                                <td class="px-5 py-3 text-right font-mono text-xs text-ink">{{ \App\Support\Currency::format($product->purchase_price) }}</td>
                             </tr>
                         @endforeach
                     </tbody>

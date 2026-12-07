@@ -124,8 +124,8 @@ test('dashboard computes accurate catalog, stock, today activity, low-stock, out
                 && abs($metrics['total_purchase_value'] - 400.00) < 0.001
                 && abs($metrics['total_selling_value'] - 610.00) < 0.001;
         })
-        ->assertSee('400.00')
-        ->assertSee('610.00')
+        ->assertSee('₹400.00')
+        ->assertSee('₹610.00')
         ->assertSee('not actual sales revenue or realized profit')
         ->assertSee('Circuit Breaker 20A')
         ->assertSee('Copper Busbar')

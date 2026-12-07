@@ -91,11 +91,11 @@
             </div>
             <div class="border-line px-5 py-4 sm:border-r sm:border-b">
                 <dt class="text-xs font-medium uppercase tracking-wider text-ink-muted">Purchase Price</dt>
-                <dd class="mt-1 font-mono text-sm text-ink">{{ number_format((float) $product->purchase_price, 2) }}</dd>
+                <dd class="mt-1 font-mono text-sm text-ink">{{ \App\Support\Currency::format($product->purchase_price) }}</dd>
             </div>
             <div class="border-line px-5 py-4 sm:border-b">
                 <dt class="text-xs font-medium uppercase tracking-wider text-ink-muted">Selling Price</dt>
-                <dd class="mt-1 font-mono text-sm text-ink">{{ number_format((float) $product->selling_price, 2) }}</dd>
+                <dd class="mt-1 font-mono text-sm text-ink">{{ \App\Support\Currency::format($product->selling_price) }}</dd>
             </div>
             <div class="border-line px-5 py-4 sm:border-r sm:border-b">
                 <dt class="text-xs font-medium uppercase tracking-wider text-ink-muted">Current Quantity</dt>
@@ -135,7 +135,7 @@
             </div>
             <div class="border-line px-5 py-4 sm:border-r sm:border-b">
                 <dt class="text-xs font-medium uppercase tracking-wider text-ink-muted">Inventory Purchase Value</dt>
-                <dd class="mt-1 font-mono text-sm text-ink">{{ number_format((float) $product->quantity * (float) $product->purchase_price, 2) }}</dd>
+                <dd class="mt-1 font-mono text-sm text-ink">{{ \App\Support\Currency::format((float) $product->quantity * (float) $product->purchase_price) }}</dd>
             </div>
             <div class="border-line px-5 py-4 sm:border-b">
                 <dt class="text-xs font-medium uppercase tracking-wider text-ink-muted">Recorded Stock Transactions</dt>

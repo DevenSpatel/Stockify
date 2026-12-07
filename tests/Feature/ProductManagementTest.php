@@ -67,8 +67,8 @@ test('product listing displays actual database records and avoids lazy loading',
             ->assertSee('Galvanized Hex Bolt M10')
             ->assertSee('Fasteners')
             ->assertSee('Northwind Supply')
-            ->assertSee('12.50')
-            ->assertSee('19.75')
+            ->assertSee('₹12.50')
+            ->assertSee('₹19.75')
             ->assertSee('42');
     } finally {
         Model::preventLazyLoading(false);
@@ -138,8 +138,8 @@ test('product detail page displays full metadata and timestamps', function () {
         ->assertSee('Packaging')
         ->assertSee('BoxWorks Co')
         ->assertSee('Double-wall shipping carton for heavy hardware.')
-        ->assertSee('2.10')
-        ->assertSee('4.50')
+        ->assertSee('₹2.10')
+        ->assertSee('₹4.50')
         ->assertSee('120')
         ->assertSee('Created Date')
         ->assertSee('Last Updated')

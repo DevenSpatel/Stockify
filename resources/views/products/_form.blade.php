@@ -147,26 +147,29 @@
 
     <div class="space-y-4 border-t border-line pt-5">
         <div>
-            <h2 class="text-sm font-semibold text-ink">Pricing</h2>
-            <p class="text-xs text-ink-muted">Unit cost and catalog selling price.</p>
+            <h2 class="text-sm font-semibold text-ink">Pricing (INR)</h2>
+            <p class="text-xs text-ink-muted">Unit cost and catalog selling price in Indian Rupees (₹).</p>
         </div>
 
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
             <div>
                 <label for="purchase_price" class="block text-sm font-medium text-ink">
-                    Purchase Price <span class="text-danger" aria-hidden="true">*</span>
+                    Purchase Price (₹) <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input
-                    id="purchase_price"
-                    name="purchase_price"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value="{{ old('purchase_price', $product !== null ? number_format((float) $product->purchase_price, 2, '.', '') : '') }}"
-                    required
-                    placeholder="0.00"
-                    class="mt-1.5 block w-full rounded-md border bg-surface px-3 py-2 font-mono text-sm text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 {{ $errors->has('purchase_price') ? 'border-danger' : 'border-line-strong' }}"
-                >
+                <div class="relative mt-1.5">
+                    <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 font-mono text-sm text-ink-muted" aria-hidden="true">₹</span>
+                    <input
+                        id="purchase_price"
+                        name="purchase_price"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value="{{ old('purchase_price', $product !== null ? number_format((float) $product->purchase_price, 2, '.', '') : '') }}"
+                        required
+                        placeholder="0.00"
+                        class="block w-full rounded-md border bg-surface py-2 pr-3 pl-7 font-mono text-sm text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 {{ $errors->has('purchase_price') ? 'border-danger' : 'border-line-strong' }}"
+                    >
+                </div>
                 @error('purchase_price')
                     <p class="mt-1.5 text-xs font-medium text-danger">{{ $message }}</p>
                 @enderror
@@ -174,19 +177,22 @@
 
             <div>
                 <label for="selling_price" class="block text-sm font-medium text-ink">
-                    Selling Price <span class="text-danger" aria-hidden="true">*</span>
+                    Selling Price (₹) <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input
-                    id="selling_price"
-                    name="selling_price"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value="{{ old('selling_price', $product !== null ? number_format((float) $product->selling_price, 2, '.', '') : '') }}"
-                    required
-                    placeholder="0.00"
-                    class="mt-1.5 block w-full rounded-md border bg-surface px-3 py-2 font-mono text-sm text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 {{ $errors->has('selling_price') ? 'border-danger' : 'border-line-strong' }}"
-                >
+                <div class="relative mt-1.5">
+                    <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 font-mono text-sm text-ink-muted" aria-hidden="true">₹</span>
+                    <input
+                        id="selling_price"
+                        name="selling_price"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value="{{ old('selling_price', $product !== null ? number_format((float) $product->selling_price, 2, '.', '') : '') }}"
+                        required
+                        placeholder="0.00"
+                        class="block w-full rounded-md border bg-surface py-2 pr-3 pl-7 font-mono text-sm text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 {{ $errors->has('selling_price') ? 'border-danger' : 'border-line-strong' }}"
+                    >
+                </div>
                 @error('selling_price')
                     <p class="mt-1.5 text-xs font-medium text-danger">{{ $message }}</p>
                 @enderror

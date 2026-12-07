@@ -69,9 +69,9 @@ test('inventory report displays accurate catalog records, valuation, and combine
             ->assertOk()
             ->assertSee('Galvanized Bolt M10')
             ->assertSee('LED Floodlight 50W')
-            ->assertSee('100.00')
-            ->assertSee('300.00')
-            ->assertSee('400.00');
+            ->assertSee('₹100.00')
+            ->assertSee('₹300.00')
+            ->assertSee('₹400.00');
 
         // Combined category + supplier filter
         $filteredResponse = $this->actingAs($admin)
@@ -301,8 +301,8 @@ test('inventory valuation report calculates purchase and potential selling value
     $this->actingAs($admin)
         ->get(route('reports.valuation'))
         ->assertOk()
-        ->assertSee('302.00')
-        ->assertSee('545.00')
+        ->assertSee('₹302.00')
+        ->assertSee('₹545.00')
         ->assertSee('Calculation Methodology')
         ->assertSee('not')
         ->assertSee('actual sales revenue or realized profit')
@@ -418,4 +418,58 @@ test('reports render clean empty states when no records exist or filters match n
         ->assertOk()
         ->assertSee('No matching inventory records')
         ->assertSee('Reset Filters');
+});
+
+test('large monetary values use Indian lakh and crore numbering across views and csv export', function () {
+    $admin = User::factory()->admin()->create();
+    $category = Category::factory()->create(['name' => 'Heavy Machinery']);
+    $supplier = Supplier::factory()->create(['name' => 'Bharat Industrial']);
+
+    $product = Product::factory()->create([
+        'category_id' => $category->id,
+        'supplier_id' => $supplier->id,
+        'name' => 'CNC Lathe',
+        'sku' => 'MCH-CNC-01',
+        'purchase_price' => 123456.78,
+        'selling_price' => 150000.00,
+        'quantity' => 10,
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('₹12,34,567.80')
+        ->assertSee('₹15,00,000.00');
+
+    $this->actingAs($admin)
+        ->get(route('products.show', $product))
+        ->assertOk()
+        ->assertSee('₹1,23,456.78')
+        ->assertSee('₹1,50,000.00')
+        ->assertSee('₹12,34,567.80');
+
+    $this->actingAs($admin)
+        ->get(route('categories.show', $category))
+        ->assertOk()
+        ->assertSee('₹1,50,000.00');
+
+    $this->actingAs($admin)
+        ->get(route('suppliers.show', $supplier))
+        ->assertOk()
+        ->assertSee('₹1,23,456.78');
+
+    $this->actingAs($admin)
+        ->get(route('reports.valuation'))
+        ->assertOk()
+        ->assertSee('₹12,34,567.80')
+        ->assertSee('₹15,00,000.00');
+
+    $csvResponse = $this->actingAs($admin)
+        ->get(route('reports.inventory.export', ['format' => 'csv']));
+
+    $csvResponse->assertOk();
+    expect($csvResponse->streamedContent())
+        ->toContain('"₹1,23,456.78"')
+        ->toContain('"₹12,34,567.80"')
+        ->toContain('"₹15,00,000.00"');
 });

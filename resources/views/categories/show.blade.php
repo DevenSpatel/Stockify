@@ -118,7 +118,7 @@
                                 </td>
                                 <td class="px-5 py-3 text-ink-muted">{{ $product->supplier?->name ?? '—' }}</td>
                                 <td class="px-5 py-3 text-right font-mono text-xs text-ink">{{ $product->quantity }}</td>
-                                <td class="px-5 py-3 text-right font-mono text-xs text-ink">{{ number_format((float) $product->selling_price, 2) }}</td>
+                                <td class="px-5 py-3 text-right font-mono text-xs text-ink">{{ \App\Support\Currency::format($product->selling_price) }}</td>
                             </tr>
                         @endforeach
                     </tbody>

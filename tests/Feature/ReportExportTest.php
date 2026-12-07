@@ -96,10 +96,11 @@ test('inventory report exports csv and excel respecting active filters and neutr
 
         expect($csvContent)
             ->toContain('SKU,"Product Name",Category,Supplier,Quantity')
+            ->toContain('Purchase Price (INR)')
             ->toContain('HW-BOLT-01')
             ->toContain("'=CMD|calc")
-            ->toContain('12.50')
-            ->toContain('125.00')
+            ->toContain('₹12.50')
+            ->toContain('₹125.00')
             ->not->toContain('LT-LED-99')
             ->not->toContain('LED Panel 40W')
             ->not->toContain($admin->password);
@@ -126,6 +127,7 @@ test('inventory report exports csv and excel respecting active filters and neutr
             ->toContain("'=CMD|calc")
             ->toContain('Hardware')
             ->toContain('Acme Supply')
+            ->toContain('₹-4009')
             ->not->toContain('LT-LED-99');
     } finally {
         Model::preventLazyLoading(false);

@@ -30,12 +30,12 @@
         <div class="grid grid-cols-1 gap-px border-b border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
             <div class="bg-surface-subtle px-5 py-4">
                 <p class="text-xs font-medium uppercase tracking-wider text-ink-muted">Total Inventory Purchase Value</p>
-                <p class="mt-1.5 font-mono text-xl font-semibold text-ink">{{ number_format($summary['total_purchase_value'], 2) }}</p>
+                <p class="mt-1.5 font-mono text-xl font-semibold text-ink">{{ \App\Support\Currency::format($summary['total_purchase_value']) }}</p>
                 <p class="mt-0.5 text-xs text-ink-subtle">Estimated cost basis of current stock</p>
             </div>
             <div class="bg-surface-subtle px-5 py-4">
                 <p class="text-xs font-medium uppercase tracking-wider text-ink-muted">Total Potential Selling Value</p>
-                <p class="mt-1.5 font-mono text-xl font-semibold text-accent">{{ number_format($summary['total_selling_value'], 2) }}</p>
+                <p class="mt-1.5 font-mono text-xl font-semibold text-accent">{{ \App\Support\Currency::format($summary['total_selling_value']) }}</p>
                 <p class="mt-0.5 text-xs text-ink-subtle">Estimated catalog value at selling price</p>
             </div>
             <div class="bg-surface-subtle px-5 py-4">
@@ -46,7 +46,7 @@
             <div class="bg-surface-subtle px-5 py-4">
                 <p class="text-xs font-medium uppercase tracking-wider text-ink-muted">Zero-Stock SKUs</p>
                 <p class="mt-1.5 font-mono text-xl font-semibold text-ink">{{ number_format($summary['zero_stock_skus']) }}</p>
-                <p class="mt-0.5 text-xs text-ink-subtle">Valued at 0.00 (0 units on hand)</p>
+                <p class="mt-0.5 text-xs text-ink-subtle">Valued at {{ \App\Support\Currency::format(0) }} (0 units on hand)</p>
             </div>
         </div>
 
@@ -57,7 +57,7 @@
                 <span class="font-mono text-ink">(Current Product Quantity &times; Purchase Price)</span> across matching catalog products.
                 <strong class="font-medium text-ink">Total Potential Selling Value</strong> is computed as the sum of
                 <span class="font-mono text-ink">(Current Product Quantity &times; Selling Price)</span>.
-                Products with zero on-hand quantity contribute <span class="font-mono text-ink">0.00</span> to both totals.
+                Products with zero on-hand quantity contribute <span class="font-mono text-ink">{{ \App\Support\Currency::format(0) }}</span> to both totals.
                 These figures represent the current estimated valuation of stock on hand, <strong class="font-medium text-ink">not</strong> actual sales revenue or realized profit.
             </p>
         </div>
@@ -98,8 +98,8 @@
                                     <td class="px-4 py-2.5 font-medium text-ink">{{ $categoryRow->name }}</td>
                                     <td class="px-4 py-2.5 text-right font-mono text-ink-muted">{{ number_format($categoryRow->sku_count) }}</td>
                                     <td class="px-4 py-2.5 text-right font-mono text-ink">{{ number_format($categoryRow->total_units) }}</td>
-                                    <td class="px-4 py-2.5 text-right font-mono text-ink">{{ number_format($categoryRow->purchase_value, 2) }}</td>
-                                    <td class="px-4 py-2.5 text-right font-mono font-medium text-accent">{{ number_format($categoryRow->selling_value, 2) }}</td>
+                                    <td class="px-4 py-2.5 text-right font-mono text-ink">{{ \App\Support\Currency::format($categoryRow->purchase_value) }}</td>
+                                    <td class="px-4 py-2.5 text-right font-mono font-medium text-accent">{{ \App\Support\Currency::format($categoryRow->selling_value) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -161,16 +161,16 @@
                                     {{ number_format($product->quantity) }}
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs text-ink-muted">
-                                    {{ number_format((float) $product->purchase_price, 2) }}
+                                    {{ \App\Support\Currency::format($product->purchase_price) }}
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs text-ink-muted">
-                                    {{ number_format((float) $product->selling_price, 2) }}
+                                    {{ \App\Support\Currency::format($product->selling_price) }}
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs font-medium text-ink">
-                                    {{ number_format($purchaseValue, 2) }}
+                                    {{ \App\Support\Currency::format($purchaseValue) }}
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs font-medium text-accent">
-                                    {{ number_format($sellingValue, 2) }}
+                                    {{ \App\Support\Currency::format($sellingValue) }}
                                 </td>
                             </tr>
                         @endforeach

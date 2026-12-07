@@ -127,7 +127,7 @@
                         <p class="mt-0.5 text-xs text-ink-subtle">Sum of (Current Quantity &times; Purchase Price)</p>
                     </div>
                     <p class="font-mono text-xl font-semibold tracking-tight text-ink">
-                        {{ number_format($metrics['total_purchase_value'], 2) }}
+                        {{ \App\Support\Currency::format($metrics['total_purchase_value']) }}
                     </p>
                 </div>
             </div>
@@ -139,7 +139,7 @@
                         <p class="mt-0.5 text-xs text-ink-subtle">Sum of (Current Quantity &times; Selling Price)</p>
                     </div>
                     <p class="font-mono text-xl font-semibold tracking-tight text-ink">
-                        {{ number_format($metrics['total_selling_value'], 2) }}
+                        {{ \App\Support\Currency::format($metrics['total_selling_value']) }}
                     </p>
                 </div>
             </div>

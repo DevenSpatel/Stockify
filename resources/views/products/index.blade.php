@@ -182,10 +182,10 @@
                                     {{ $product->supplier?->name ?? '—' }}
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs text-ink">
-                                    {{ number_format((float) $product->purchase_price, 2) }}
+                                    {{ \App\Support\Currency::format($product->purchase_price) }}
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs text-ink">
-                                    {{ number_format((float) $product->selling_price, 2) }}
+                                    {{ \App\Support\Currency::format($product->selling_price) }}
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs text-ink">
                                     <div class="inline-flex items-center justify-end gap-2">
