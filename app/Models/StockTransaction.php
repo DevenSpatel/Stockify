@@ -87,8 +87,11 @@ class StockTransaction extends Model
         $escape = SqlLike::ESCAPE_CHAR;
 
         return $query->whereHas('product', function (Builder $productQuery) use ($like, $escape): void {
-            $productQuery->whereRaw($productQuery->qualifyColumn('name')." LIKE ? ESCAPE '{$escape}'", [$like])
-                ->orWhereRaw($productQuery->qualifyColumn('sku')." LIKE ? ESCAPE '{$escape}'", [$like]);
+            $productQuery->withTrashed()
+                ->where(function (Builder $builder) use ($productQuery, $like, $escape): void {
+                    $builder->whereRaw($productQuery->qualifyColumn('name')." LIKE ? ESCAPE '{$escape}'", [$like])
+                        ->orWhereRaw($productQuery->qualifyColumn('sku')." LIKE ? ESCAPE '{$escape}'", [$like]);
+                });
         });
     }
 
@@ -150,7 +153,7 @@ class StockTransaction extends Model
      */
     public function product(): BelongsTo
     {
-        return $this->belongsTo(Product::class);
+        return $this->belongsTo(Product::class)->withTrashed();
     }
 
     /**
@@ -160,7 +163,7 @@ class StockTransaction extends Model
      */
     public function supplier(): BelongsTo
     {
-        return $this->belongsTo(Supplier::class);
+        return $this->belongsTo(Supplier::class)->withTrashed();
     }
 
     /**

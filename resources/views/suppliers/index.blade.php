@@ -34,9 +34,9 @@
                 </p>
             </div>
 
-            <form method="GET" action="{{ route('suppliers.index') }}" class="flex w-full items-center gap-2 sm:w-auto">
+            <form method="GET" action="{{ route('suppliers.index') }}" class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 <label for="supplier-search" class="sr-only">Search suppliers</label>
-                <div class="relative flex-1 sm:w-72">
+                <div class="relative flex-1 sm:w-64">
                     <input
                         id="supplier-search"
                         name="search"
@@ -51,14 +51,27 @@
                     </svg>
                 </div>
 
+                <div>
+                    <label for="supplier-status-filter" class="sr-only">Filter by archive status</label>
+                    <select
+                        id="supplier-status-filter"
+                        name="status"
+                        class="block rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+                    >
+                        <option value="all" @selected($selectedStatus === 'all')>All Statuses</option>
+                        <option value="active" @selected($selectedStatus === 'active')>Active</option>
+                        <option value="archived" @selected($selectedStatus === 'archived')>Archived</option>
+                    </select>
+                </div>
+
                 <button
                     type="submit"
                     class="rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors duration-150 hover:bg-surface-subtle"
                 >
-                    Search
+                    Filter
                 </button>
 
-                @if ($search !== '')
+                @if ($hasFilters)
                     <a
                         href="{{ route('suppliers.index') }}"
                         class="rounded-md border border-line bg-surface-subtle px-3 py-1.5 text-sm font-medium text-ink-muted transition-colors duration-150 hover:text-ink"
@@ -70,10 +83,10 @@
         </div>
 
         @if ($suppliers->isEmpty())
-            @if ($search !== '')
+            @if ($hasFilters)
                 <x-empty-state
                     heading="No matching suppliers"
-                    description="No suppliers matched your search criteria. Try another term or reset the filter."
+                    description="No suppliers matched your search or status filter. Try another term or reset the filter."
                 >
                     <x-slot:icon>
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -86,7 +99,7 @@
                             href="{{ route('suppliers.index') }}"
                             class="inline-flex items-center rounded-md border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-surface-subtle"
                         >
-                            Clear Search
+                            Clear Filters
                         </a>
                     </x-slot:actions>
                 </x-empty-state>
@@ -129,11 +142,16 @@
                     </thead>
                     <tbody class="divide-y divide-line bg-surface">
                         @foreach ($suppliers as $supplier)
-                            <tr class="transition-colors duration-150 hover:bg-surface-subtle/70">
+                            <tr class="transition-colors duration-150 hover:bg-surface-subtle/70 {{ $supplier->trashed() ? 'bg-surface-subtle/40' : '' }}">
                                 <td class="px-5 py-3.5 font-medium text-ink">
-                                    <a href="{{ route('suppliers.show', $supplier) }}" class="hover:text-accent hover:underline">
-                                        {{ $supplier->name }}
-                                    </a>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <a href="{{ route('suppliers.show', $supplier) }}" class="hover:text-accent hover:underline">
+                                            {{ $supplier->name }}
+                                        </a>
+                                        @if ($supplier->trashed())
+                                            <x-archived-badge />
+                                        @endif
+                                    </div>
                                 </td>
                                 <td class="px-5 py-3.5 text-ink-muted">
                                     {{ $supplier->company_name ?: '—' }}
@@ -159,27 +177,50 @@
                                         >
                                             View
                                         </a>
-                                        <a
-                                            href="{{ route('suppliers.edit', $supplier) }}"
-                                            class="rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors duration-150 hover:bg-surface-subtle"
-                                        >
-                                            Edit
-                                        </a>
-                                        <form
-                                            method="POST"
-                                            action="{{ route('suppliers.destroy', $supplier) }}"
-                                            data-confirm-delete="Delete supplier &ldquo;{{ $supplier->name }}&rdquo;? This action cannot be undone."
-                                            class="inline"
-                                        >
-                                            @csrf
-                                            @method('DELETE')
-                                            <button
-                                                type="submit"
-                                                class="rounded-md border border-danger-border bg-danger-soft px-2.5 py-1 text-xs font-medium text-danger transition-colors duration-150 hover:bg-danger hover:text-white"
+                                        @if ($supplier->trashed())
+                                            <form
+                                                method="POST"
+                                                action="{{ route('suppliers.restore', $supplier) }}"
+                                                data-confirm-title="Confirm Restore"
+                                                data-confirm-button="Restore"
+                                                data-confirm-variant="accent"
+                                                data-confirm-delete="Restore supplier &ldquo;{{ $supplier->name }}&rdquo;? It will become active again for new products and stock receipts."
+                                                class="inline"
                                             >
-                                                Delete
-                                            </button>
-                                        </form>
+                                                @csrf
+                                                @method('PATCH')
+                                                <button
+                                                    type="submit"
+                                                    class="rounded-md border border-accent-border bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent transition-colors duration-150 hover:bg-accent hover:text-white"
+                                                >
+                                                    Restore
+                                                </button>
+                                            </form>
+                                        @else
+                                            <a
+                                                href="{{ route('suppliers.edit', $supplier) }}"
+                                                class="rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors duration-150 hover:bg-surface-subtle"
+                                            >
+                                                Edit
+                                            </a>
+                                            <form
+                                                method="POST"
+                                                action="{{ route('suppliers.destroy', $supplier) }}"
+                                                data-confirm-title="Confirm Archive"
+                                                data-confirm-button="Archive"
+                                                data-confirm-delete="Archive supplier &ldquo;{{ $supplier->name }}&rdquo;? Archived suppliers cannot be selected for new transactions, while historical records remain intact."
+                                                class="inline"
+                                            >
+                                                @csrf
+                                                @method('DELETE')
+                                                <button
+                                                    type="submit"
+                                                    class="rounded-md border border-warning-border bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning transition-colors duration-150 hover:border-danger hover:bg-danger hover:text-white"
+                                                >
+                                                    Archive
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

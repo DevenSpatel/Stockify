@@ -15,39 +15,62 @@
             >
                 Back to Products
             </a>
-            <a
-                href="{{ route('stock-in.index', ['product_id' => $product->id]) }}"
-                class="inline-flex items-center rounded-md border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-surface-subtle"
-            >
-                Stock In
-            </a>
-            <a
-                href="{{ route('stock-out.index', ['product_id' => $product->id]) }}"
-                class="inline-flex items-center rounded-md border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-surface-subtle"
-            >
-                Stock Out
-            </a>
-            <a
-                href="{{ route('products.edit', $product) }}"
-                class="inline-flex items-center rounded-md bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover"
-            >
-                Edit Product
-            </a>
-            <form
-                method="POST"
-                action="{{ route('products.destroy', $product) }}"
-                data-confirm-delete="Delete product &ldquo;{{ $product->name }}&rdquo; ({{ $product->sku }})? This action cannot be undone."
-                class="inline"
-            >
-                @csrf
-                @method('DELETE')
-                <button
-                    type="submit"
-                    class="inline-flex items-center rounded-md border border-danger-border bg-danger-soft px-3.5 py-2 text-sm font-medium text-danger transition-colors duration-150 hover:bg-danger hover:text-white"
+            @if ($product->trashed())
+                <form
+                    method="POST"
+                    action="{{ route('products.restore', $product) }}"
+                    data-confirm-title="Confirm Restore"
+                    data-confirm-button="Restore"
+                    data-confirm-variant="accent"
+                    data-confirm-delete="Restore product &ldquo;{{ $product->name }}&rdquo; ({{ $product->sku }})? It will become active again for catalog and stock operations."
+                    class="inline"
                 >
-                    Delete
-                </button>
-            </form>
+                    @csrf
+                    @method('PATCH')
+                    <button
+                        type="submit"
+                        class="inline-flex items-center rounded-md bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover"
+                    >
+                        Restore Product
+                    </button>
+                </form>
+            @else
+                <a
+                    href="{{ route('stock-in.index', ['product_id' => $product->id]) }}"
+                    class="inline-flex items-center rounded-md border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-surface-subtle"
+                >
+                    Stock In
+                </a>
+                <a
+                    href="{{ route('stock-out.index', ['product_id' => $product->id]) }}"
+                    class="inline-flex items-center rounded-md border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-surface-subtle"
+                >
+                    Stock Out
+                </a>
+                <a
+                    href="{{ route('products.edit', $product) }}"
+                    class="inline-flex items-center rounded-md bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover"
+                >
+                    Edit Product
+                </a>
+                <form
+                    method="POST"
+                    action="{{ route('products.destroy', $product) }}"
+                    data-confirm-title="Confirm Archive"
+                    data-confirm-button="Archive"
+                    data-confirm-delete="Archive product &ldquo;{{ $product->name }}&rdquo; ({{ $product->sku }})? Archived products cannot be used in new stock movements, while past transaction history stays intact."
+                    class="inline"
+                >
+                    @csrf
+                    @method('DELETE')
+                    <button
+                        type="submit"
+                        class="inline-flex items-center rounded-md border border-warning-border bg-warning-soft px-3.5 py-2 text-sm font-medium text-warning transition-colors duration-150 hover:border-danger hover:bg-danger hover:text-white"
+                    >
+                        Archive
+                    </button>
+                </form>
+            @endif
         </x-slot:actions>
     </x-page-header>
 
@@ -59,7 +82,12 @@
         <dl class="grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-y-0">
             <div class="border-line px-5 py-4 sm:border-r sm:border-b">
                 <dt class="text-xs font-medium uppercase tracking-wider text-ink-muted">Product Name</dt>
-                <dd class="mt-1 text-sm font-medium text-ink">{{ $product->name }}</dd>
+                <dd class="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
+                    <span>{{ $product->name }}</span>
+                    @if ($product->trashed())
+                        <x-archived-badge />
+                    @endif
+                </dd>
             </div>
             <div class="border-line px-5 py-4 sm:border-b">
                 <dt class="text-xs font-medium uppercase tracking-wider text-ink-muted">SKU</dt>
@@ -84,6 +112,9 @@
                         <a href="{{ route('suppliers.show', $product->supplier) }}" class="hover:text-accent hover:underline">
                             {{ $product->supplier->name }}
                         </a>
+                        @if ($product->supplier->trashed())
+                            <x-archived-badge class="ml-1.5" />
+                        @endif
                     @else
                         <span class="text-ink-subtle">&mdash;</span>
                     @endif
@@ -107,30 +138,34 @@
             <div class="border-line px-5 py-4 sm:border-b">
                 <dt class="text-xs font-medium uppercase tracking-wider text-ink-muted">Low Stock Threshold</dt>
                 <dd class="mt-1.5">
-                    <form method="POST" action="{{ route('products.threshold.update', $product) }}" class="flex flex-wrap items-center gap-2">
-                        @csrf
-                        @method('PATCH')
-                        <label for="threshold-input" class="sr-only">Low stock threshold</label>
-                        <input
-                            id="threshold-input"
-                            name="low_stock_threshold"
-                            type="number"
-                            min="0"
-                            step="1"
-                            required
-                            value="{{ old('low_stock_threshold', $product->low_stock_threshold) }}"
-                            class="w-24 rounded-md border bg-surface px-2.5 py-1 font-mono text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 {{ $errors->has('low_stock_threshold') ? 'border-danger' : 'border-line-strong' }}"
-                        >
-                        <button
-                            type="submit"
-                            class="rounded-md border border-line bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink transition-colors duration-150 hover:bg-surface"
-                        >
-                            Update Threshold
-                        </button>
-                    </form>
-                    @error('low_stock_threshold')
-                        <p class="mt-1 text-xs font-medium text-danger">{{ $message }}</p>
-                    @enderror
+                    @if ($product->trashed())
+                        <span class="font-mono text-sm text-ink">{{ $product->low_stock_threshold }}</span>
+                    @else
+                        <form method="POST" action="{{ route('products.threshold.update', $product) }}" class="flex flex-wrap items-center gap-2">
+                            @csrf
+                            @method('PATCH')
+                            <label for="threshold-input" class="sr-only">Low stock threshold</label>
+                            <input
+                                id="threshold-input"
+                                name="low_stock_threshold"
+                                type="number"
+                                min="0"
+                                step="1"
+                                required
+                                value="{{ old('low_stock_threshold', $product->low_stock_threshold) }}"
+                                class="w-24 rounded-md border bg-surface px-2.5 py-1 font-mono text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 {{ $errors->has('low_stock_threshold') ? 'border-danger' : 'border-line-strong' }}"
+                            >
+                            <button
+                                type="submit"
+                                class="rounded-md border border-line bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink transition-colors duration-150 hover:bg-surface"
+                            >
+                                Update Threshold
+                            </button>
+                        </form>
+                        @error('low_stock_threshold')
+                            <p class="mt-1 text-xs font-medium text-danger">{{ $message }}</p>
+                        @enderror
+                    @endif
                 </dd>
             </div>
             <div class="border-line px-5 py-4 sm:border-r sm:border-b">
@@ -158,9 +193,13 @@
         </dl>
     </section>
 
-    @if ($product->stock_transactions_count > 0)
+    @if ($product->trashed())
+        <div class="rounded-md border border-line-strong bg-surface-subtle px-4 py-3 text-sm text-ink-muted">
+            This product is archived (archived on {{ $product->deleted_at->format('M j, Y \a\t g:i A') }}) and cannot be selected for new stock-in or stock-out movements. Restore it to resume inventory operations.
+        </div>
+    @elseif ((int) $product->quantity > 0)
         <div class="rounded-md border border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning">
-            This product has {{ $product->stock_transactions_count }} recorded stock {{ \Illuminate\Support\Str::plural('transaction', $product->stock_transactions_count) }} and cannot be deleted to preserve inventory audit history.
+            This product currently has {{ $product->quantity }} {{ \Illuminate\Support\Str::plural('unit', $product->quantity) }} in stock and cannot be archived until its stock quantity reaches zero.
         </div>
     @endif
 

@@ -93,9 +93,14 @@
                                 </td>
                                 <td class="px-5 py-3.5 font-medium text-ink">
                                     @if ($transaction->product)
-                                        <a href="{{ route('products.show', $transaction->product) }}" class="hover:text-accent hover:underline">
-                                            {{ $transaction->product->name }}
-                                        </a>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <a href="{{ route('products.show', $transaction->product) }}" class="hover:text-accent hover:underline">
+                                                {{ $transaction->product->name }}
+                                            </a>
+                                            @if ($transaction->product->trashed())
+                                                <x-archived-badge />
+                                            @endif
+                                        </div>
                                     @else
                                         <span class="text-ink-subtle">&mdash;</span>
                                     @endif
@@ -104,7 +109,11 @@
                                     {{ $transaction->product?->sku ?? '—' }}
                                 </td>
                                 <td class="px-5 py-3.5 text-xs text-ink-muted">
-                                    {{ $transaction->supplier?->name ?? '—' }}
+                                    @if ($transaction->supplier)
+                                        {{ $transaction->supplier->name }}@if ($transaction->supplier->trashed()) <span class="text-ink-subtle">(Archived)</span>@endif
+                                    @else
+                                        —
+                                    @endif
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs font-semibold text-accent">
                                     +{{ number_format($transaction->quantity) }}

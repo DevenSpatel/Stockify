@@ -15,27 +15,50 @@
             >
                 Back to Suppliers
             </a>
-            <a
-                href="{{ route('suppliers.edit', $supplier) }}"
-                class="inline-flex items-center rounded-md bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover"
-            >
-                Edit Supplier
-            </a>
-            <form
-                method="POST"
-                action="{{ route('suppliers.destroy', $supplier) }}"
-                data-confirm-delete="Delete supplier &ldquo;{{ $supplier->name }}&rdquo;? This action cannot be undone."
-                class="inline"
-            >
-                @csrf
-                @method('DELETE')
-                <button
-                    type="submit"
-                    class="inline-flex items-center rounded-md border border-danger-border bg-danger-soft px-3.5 py-2 text-sm font-medium text-danger transition-colors duration-150 hover:bg-danger hover:text-white"
+            @if ($supplier->trashed())
+                <form
+                    method="POST"
+                    action="{{ route('suppliers.restore', $supplier) }}"
+                    data-confirm-title="Confirm Restore"
+                    data-confirm-button="Restore"
+                    data-confirm-variant="accent"
+                    data-confirm-delete="Restore supplier &ldquo;{{ $supplier->name }}&rdquo;? It will become active again for new products and stock receipts."
+                    class="inline"
                 >
-                    Delete
-                </button>
-            </form>
+                    @csrf
+                    @method('PATCH')
+                    <button
+                        type="submit"
+                        class="inline-flex items-center rounded-md bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover"
+                    >
+                        Restore Supplier
+                    </button>
+                </form>
+            @else
+                <a
+                    href="{{ route('suppliers.edit', $supplier) }}"
+                    class="inline-flex items-center rounded-md bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover"
+                >
+                    Edit Supplier
+                </a>
+                <form
+                    method="POST"
+                    action="{{ route('suppliers.destroy', $supplier) }}"
+                    data-confirm-title="Confirm Archive"
+                    data-confirm-button="Archive"
+                    data-confirm-delete="Archive supplier &ldquo;{{ $supplier->name }}&rdquo;? Archived suppliers cannot be selected for new transactions, while historical records remain intact."
+                    class="inline"
+                >
+                    @csrf
+                    @method('DELETE')
+                    <button
+                        type="submit"
+                        class="inline-flex items-center rounded-md border border-warning-border bg-warning-soft px-3.5 py-2 text-sm font-medium text-warning transition-colors duration-150 hover:border-danger hover:bg-danger hover:text-white"
+                    >
+                        Archive
+                    </button>
+                </form>
+            @endif
         </x-slot:actions>
     </x-page-header>
 
@@ -47,7 +70,12 @@
         <dl class="grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-y-0">
             <div class="border-line px-5 py-4 sm:border-r sm:border-b">
                 <dt class="text-xs font-medium uppercase tracking-wider text-ink-muted">Supplier Name</dt>
-                <dd class="mt-1 text-sm font-medium text-ink">{{ $supplier->name }}</dd>
+                <dd class="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
+                    <span>{{ $supplier->name }}</span>
+                    @if ($supplier->trashed())
+                        <x-archived-badge />
+                    @endif
+                </dd>
             </div>
             <div class="border-line px-5 py-4 sm:border-b">
                 <dt class="text-xs font-medium uppercase tracking-wider text-ink-muted">Company Name</dt>
@@ -88,9 +116,13 @@
         </dl>
     </section>
 
-    @if ($supplier->products_count > 0)
-        <div class="rounded-md border border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning">
-            This supplier currently supplies {{ $supplier->products_count }} catalog {{ \Illuminate\Support\Str::plural('product', $supplier->products_count) }} and cannot be deleted until those products are reassigned or removed.
+    @if ($supplier->trashed())
+        <div class="rounded-md border border-line-strong bg-surface-subtle px-4 py-3 text-sm text-ink-muted">
+            This supplier is archived (archived on {{ $supplier->deleted_at->format('M j, Y \a\t g:i A') }}) and cannot be selected for new products or stock-in receipts. Historical stock transactions and product links remain preserved.
+        </div>
+    @elseif ($supplier->products_count > 0)
+        <div class="rounded-md border border-line bg-surface-subtle px-4 py-3 text-sm text-ink-muted">
+            This supplier is linked to {{ $supplier->products_count }} active {{ \Illuminate\Support\Str::plural('product', $supplier->products_count) }}. Archiving hides it from new selections while preserving existing product references and transaction history.
         </div>
     @endif
 

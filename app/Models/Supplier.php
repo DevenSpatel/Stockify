@@ -9,12 +9,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable(['name', 'company_name', 'contact_person', 'email', 'phone', 'address', 'notes'])]
 class Supplier extends Model
 {
     /** @use HasFactory<SupplierFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     /**
      * Scope suppliers matching a search term across name, company, email, or phone.
@@ -39,6 +40,21 @@ class Supplier extends Model
                 ->orWhereRaw($this->qualifyColumn('email')." LIKE ? ESCAPE '{$escape}'", [$like])
                 ->orWhereRaw($this->qualifyColumn('phone')." LIKE ? ESCAPE '{$escape}'", [$like]);
         });
+    }
+
+    /**
+     * Scope suppliers by archive status (all, active, or archived).
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeFilterArchiveStatus(Builder $query, ?string $status): Builder
+    {
+        return match ($status) {
+            'active' => $query,
+            'archived' => $query->onlyTrashed(),
+            default => $query->withTrashed(),
+        };
     }
 
     /**

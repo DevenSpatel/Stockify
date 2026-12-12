@@ -78,6 +78,7 @@ function initSidebarDrawer() {
 
 function initDeleteConfirmations() {
     const dialog = document.getElementById('stockify-confirm-dialog');
+    const titleEl = document.getElementById('stockify-confirm-title');
     const messageEl = document.getElementById('stockify-confirm-message');
     const cancelBtn = dialog?.querySelector('[data-confirm-cancel]');
     const acceptBtn = dialog?.querySelector('[data-confirm-accept]');
@@ -89,7 +90,10 @@ function initDeleteConfirmations() {
                 return;
             }
 
-            const message = form.getAttribute('data-confirm-delete') || 'Are you sure you want to delete this record?';
+            const message = form.getAttribute('data-confirm-delete') || 'Are you sure you want to continue?';
+            const title = form.getAttribute('data-confirm-title') || 'Confirm Deletion';
+            const buttonLabel = form.getAttribute('data-confirm-button') || 'Delete';
+            const variant = form.getAttribute('data-confirm-variant') || 'danger';
 
             if (!dialog || typeof dialog.showModal !== 'function' || !messageEl) {
                 if (!window.confirm(message)) {
@@ -101,7 +105,24 @@ function initDeleteConfirmations() {
 
             event.preventDefault();
             pendingForm = form;
+
+            if (titleEl) {
+                titleEl.textContent = title;
+            }
+
             messageEl.textContent = message;
+
+            if (acceptBtn) {
+                acceptBtn.textContent = buttonLabel;
+                acceptBtn.classList.remove('bg-danger', 'bg-accent', 'hover:bg-accent-hover', 'hover:opacity-90');
+
+                if (variant === 'accent') {
+                    acceptBtn.classList.add('bg-accent', 'hover:bg-accent-hover');
+                } else {
+                    acceptBtn.classList.add('bg-danger', 'hover:opacity-90');
+                }
+            }
+
             dialog.showModal();
         });
     });
@@ -231,9 +252,14 @@ function initStockMovementForms() {
             if (supplierSelect) {
                 const selectedOption = productSelect.options[productSelect.selectedIndex];
                 const defaultSupplierId = selectedOption?.getAttribute('data-supplier-id') || '';
+                const matchingSupplierOption = defaultSupplierId !== ''
+                    ? Array.from(supplierSelect.options).find((option) => option.value === defaultSupplierId)
+                    : null;
 
-                if (defaultSupplierId !== '') {
+                if (matchingSupplierOption) {
                     supplierSelect.value = defaultSupplierId;
+                } else {
+                    supplierSelect.value = '';
                 }
             }
 

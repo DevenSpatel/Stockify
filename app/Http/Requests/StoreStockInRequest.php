@@ -27,7 +27,7 @@ class StoreStockInRequest extends StoreStockMovementRequest
     public function rules(): array
     {
         return array_merge($this->baseRules(), [
-            'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')],
+            'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')->withoutTrashed()],
         ]);
     }
 }

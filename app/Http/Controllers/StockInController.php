@@ -23,7 +23,10 @@ class StockInController extends StockMovementController
 
         if ($data['selectedProductId'] !== null) {
             $selectedProduct = $data['products']->firstWhere('id', $data['selectedProductId']);
-            $selectedSupplierId = $selectedProduct?->supplier_id;
+
+            if ($selectedProduct?->supplier && ! $selectedProduct->supplier->trashed()) {
+                $selectedSupplierId = $selectedProduct->supplier_id;
+            }
         }
 
         return view('stock-in.index', array_merge($data, [

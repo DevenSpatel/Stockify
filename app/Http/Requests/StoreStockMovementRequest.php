@@ -41,7 +41,7 @@ abstract class StoreStockMovementRequest extends FormRequest
     protected function baseRules(): array
     {
         return [
-            'product_id' => ['required', 'integer', Rule::exists('products', 'id')],
+            'product_id' => ['required', 'integer', Rule::exists('products', 'id')->withoutTrashed()],
             'quantity' => ['required', 'integer', 'min:1', 'max:100000000'],
             'reference_number' => ['nullable', 'string', 'max:100'],
             'transaction_date' => ['required', 'date'],

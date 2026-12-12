@@ -24,12 +24,14 @@ class ReportService
      *     suppliers: Collection<int, Supplier>,
      * }
      */
-    public function getFilterOptions(): array
+    public function getFilterOptions(bool $includeArchived = false): array
     {
+        $productsQuery = $includeArchived ? Product::withTrashed() : Product::query();
+
         return [
-            'products' => Product::query()->orderBy('name')->get(['id', 'name', 'sku']),
+            'products' => $productsQuery->orderBy('name')->get(['id', 'name', 'sku', 'deleted_at']),
             'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
-            'suppliers' => Supplier::query()->orderBy('name')->get(['id', 'name']),
+            'suppliers' => Supplier::withTrashed()->orderBy('name')->get(['id', 'name', 'deleted_at']),
         ];
     }
 
@@ -97,7 +99,7 @@ class ReportService
             ->first();
 
         $products = (clone $baseQuery)
-            ->with(['category:id,name', 'supplier:id,name'])
+            ->with(['category:id,name', 'supplier:id,name,deleted_at'])
             ->orderBy('name')
             ->paginate($perPage)
             ->withQueryString();
@@ -140,9 +142,9 @@ class ReportService
 
         $transactions = (clone $baseQuery)
             ->with([
-                'product:id,name,sku,category_id,supplier_id',
+                'product:id,name,sku,category_id,supplier_id,deleted_at',
                 'product.category:id,name',
-                'supplier:id,name',
+                'supplier:id,name,deleted_at',
             ])
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
@@ -185,7 +187,7 @@ class ReportService
 
         $transactions = (clone $baseQuery)
             ->with([
-                'product:id,name,sku,category_id,supplier_id',
+                'product:id,name,sku,category_id,supplier_id,deleted_at',
                 'product.category:id,name',
             ])
             ->orderByDesc('transaction_date')
@@ -233,9 +235,9 @@ class ReportService
 
         $transactions = (clone $baseQuery)
             ->with([
-                'product:id,name,sku,category_id,supplier_id',
+                'product:id,name,sku,category_id,supplier_id,deleted_at',
                 'product.category:id,name',
-                'supplier:id,name',
+                'supplier:id,name,deleted_at',
             ])
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
@@ -289,7 +291,7 @@ class ReportService
             ->first();
 
         $products = (clone $baseQuery)
-            ->with(['category:id,name', 'supplier:id,name'])
+            ->with(['category:id,name', 'supplier:id,name,deleted_at'])
             ->orderBy('quantity')
             ->orderBy('name')
             ->paginate($perPage)
@@ -355,7 +357,7 @@ class ReportService
         $data = $this->getInventoryValuationDataset($filters);
 
         $products = $data['query']
-            ->with(['category:id,name', 'supplier:id,name'])
+            ->with(['category:id,name', 'supplier:id,name,deleted_at'])
             ->orderByDesc(DB::raw('quantity * purchase_price'))
             ->orderBy('name')
             ->paginate($perPage)
@@ -485,7 +487,7 @@ class ReportService
                 isset($filters['category_id']) && $filters['category_id'] !== null,
                 fn (Builder $builder) => $builder->whereHas(
                     'product',
-                    fn (Builder $productQuery) => $productQuery->where('category_id', (int) $filters['category_id'])
+                    fn (Builder $productQuery) => $productQuery->withTrashed()->where('category_id', (int) $filters['category_id'])
                 )
             )
             ->when(
@@ -499,7 +501,7 @@ class ReportService
                                 $fallback->whereNull('stock_transactions.supplier_id')
                                     ->whereHas(
                                         'product',
-                                        fn (Builder $productQuery) => $productQuery->where('supplier_id', $supplierId)
+                                        fn (Builder $productQuery) => $productQuery->withTrashed()->where('supplier_id', $supplierId)
                                     );
                             });
                     });

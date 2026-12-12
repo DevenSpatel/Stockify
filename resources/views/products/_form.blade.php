@@ -121,6 +121,11 @@
                         </option>
                     @endforeach
                 </select>
+                @if ($product?->supplier?->trashed())
+                    <p class="mt-1 text-xs text-warning">
+                        Current supplier &ldquo;{{ $product->supplier->name }}&rdquo; is archived. Please select an active supplier before saving.
+                    </p>
+                @endif
                 @error('supplier_id')
                     <p class="mt-1.5 text-xs font-medium text-danger">{{ $message }}</p>
                 @enderror

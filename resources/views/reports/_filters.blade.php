@@ -45,7 +45,7 @@
                     <option value="">All Products</option>
                     @foreach ($productOptions as $productOption)
                         <option value="{{ $productOption->id }}" @selected((string) old('product_id', $filters['product_id'] ?? '') === (string) $productOption->id)>
-                            {{ $productOption->name }} ({{ $productOption->sku }})
+                            {{ $productOption->name }} ({{ $productOption->sku }}){{ $productOption->trashed() ? ' [Archived]' : '' }}
                         </option>
                     @endforeach
                 </select>
@@ -81,7 +81,7 @@
                     <option value="">All Suppliers</option>
                     @foreach ($suppliers as $supplier)
                         <option value="{{ $supplier->id }}" @selected((string) old('supplier_id', $filters['supplier_id'] ?? '') === (string) $supplier->id)>
-                            {{ $supplier->name }}
+                            {{ $supplier->name }}{{ $supplier->trashed() ? ' [Archived]' : '' }}
                         </option>
                     @endforeach
                 </select>

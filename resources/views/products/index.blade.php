@@ -37,7 +37,7 @@
             </div>
 
             <form method="GET" action="{{ route('products.index') }}" class="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-center">
-                <div class="relative sm:col-span-4">
+                <div class="relative sm:col-span-3">
                     <label for="product-search" class="sr-only">Search products by name or SKU</label>
                     <input
                         id="product-search"
@@ -53,7 +53,7 @@
                     </svg>
                 </div>
 
-                <div class="sm:col-span-3">
+                <div class="sm:col-span-2">
                     <label for="category-filter" class="sr-only">Filter by category</label>
                     <select
                         id="category-filter"
@@ -79,9 +79,22 @@
                         <option value="">All Suppliers</option>
                         @foreach ($suppliers as $supplier)
                             <option value="{{ $supplier->id }}" @selected($selectedSupplierId === $supplier->id)>
-                                {{ $supplier->name }}
+                                {{ $supplier->name }}{{ $supplier->trashed() ? ' (Archived)' : '' }}
                             </option>
                         @endforeach
+                    </select>
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label for="product-status-filter" class="sr-only">Filter by archive status</label>
+                    <select
+                        id="product-status-filter"
+                        name="status"
+                        class="block w-full rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+                    >
+                        <option value="all" @selected($selectedStatus === 'all')>All Statuses</option>
+                        <option value="active" @selected($selectedStatus === 'active')>Active</option>
+                        <option value="archived" @selected($selectedStatus === 'archived')>Archived</option>
                     </select>
                 </div>
 
@@ -166,20 +179,29 @@
                     </thead>
                     <tbody class="divide-y divide-line bg-surface">
                         @foreach ($products as $product)
-                            <tr class="transition-colors duration-150 hover:bg-surface-subtle/70">
+                            <tr class="transition-colors duration-150 hover:bg-surface-subtle/70 {{ $product->trashed() ? 'bg-surface-subtle/40' : '' }}">
                                 <td class="whitespace-nowrap px-5 py-3.5 font-mono text-xs text-ink-muted">
                                     {{ $product->sku }}
                                 </td>
                                 <td class="px-5 py-3.5 font-medium text-ink">
-                                    <a href="{{ route('products.show', $product) }}" class="hover:text-accent hover:underline">
-                                        {{ $product->name }}
-                                    </a>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <a href="{{ route('products.show', $product) }}" class="hover:text-accent hover:underline">
+                                            {{ $product->name }}
+                                        </a>
+                                        @if ($product->trashed())
+                                            <x-archived-badge />
+                                        @endif
+                                    </div>
                                 </td>
                                 <td class="px-5 py-3.5 text-ink-muted">
                                     {{ $product->category?->name ?? '—' }}
                                 </td>
                                 <td class="px-5 py-3.5 text-ink-muted">
-                                    {{ $product->supplier?->name ?? '—' }}
+                                    @if ($product->supplier)
+                                        {{ $product->supplier->name }}@if ($product->supplier->trashed()) <span class="text-xs text-ink-subtle">(Archived)</span>@endif
+                                    @else
+                                        —
+                                    @endif
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs text-ink">
                                     {{ \App\Support\Currency::format($product->purchase_price) }}
@@ -190,7 +212,7 @@
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs text-ink">
                                     <div class="inline-flex items-center justify-end gap-2">
                                         <span>{{ $product->quantity }}</span>
-                                        @if ($product->isOutOfStock() || $product->isLowStock())
+                                        @if (! $product->trashed() && ($product->isOutOfStock() || $product->isLowStock()))
                                             <x-stock-status-label :product="$product" />
                                         @endif
                                     </div>
@@ -203,27 +225,50 @@
                                         >
                                             View
                                         </a>
-                                        <a
-                                            href="{{ route('products.edit', $product) }}"
-                                            class="rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors duration-150 hover:bg-surface-subtle"
-                                        >
-                                            Edit
-                                        </a>
-                                        <form
-                                            method="POST"
-                                            action="{{ route('products.destroy', $product) }}"
-                                            data-confirm-delete="Delete product &ldquo;{{ $product->name }}&rdquo; ({{ $product->sku }})? This action cannot be undone."
-                                            class="inline"
-                                        >
-                                            @csrf
-                                            @method('DELETE')
-                                            <button
-                                                type="submit"
-                                                class="rounded-md border border-danger-border bg-danger-soft px-2.5 py-1 text-xs font-medium text-danger transition-colors duration-150 hover:bg-danger hover:text-white"
+                                        @if ($product->trashed())
+                                            <form
+                                                method="POST"
+                                                action="{{ route('products.restore', $product) }}"
+                                                data-confirm-title="Confirm Restore"
+                                                data-confirm-button="Restore"
+                                                data-confirm-variant="accent"
+                                                data-confirm-delete="Restore product &ldquo;{{ $product->name }}&rdquo; ({{ $product->sku }})? It will become active again for catalog and stock operations."
+                                                class="inline"
                                             >
-                                                Delete
-                                            </button>
-                                        </form>
+                                                @csrf
+                                                @method('PATCH')
+                                                <button
+                                                    type="submit"
+                                                    class="rounded-md border border-accent-border bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent transition-colors duration-150 hover:bg-accent hover:text-white"
+                                                >
+                                                    Restore
+                                                </button>
+                                            </form>
+                                        @else
+                                            <a
+                                                href="{{ route('products.edit', $product) }}"
+                                                class="rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors duration-150 hover:bg-surface-subtle"
+                                            >
+                                                Edit
+                                            </a>
+                                            <form
+                                                method="POST"
+                                                action="{{ route('products.destroy', $product) }}"
+                                                data-confirm-title="Confirm Archive"
+                                                data-confirm-button="Archive"
+                                                data-confirm-delete="Archive product &ldquo;{{ $product->name }}&rdquo; ({{ $product->sku }})? Archived products cannot be used in new stock movements, while past transaction history stays intact."
+                                                class="inline"
+                                            >
+                                                @csrf
+                                                @method('DELETE')
+                                                <button
+                                                    type="submit"
+                                                    class="rounded-md border border-warning-border bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning transition-colors duration-150 hover:bg-danger hover:border-danger hover:text-white"
+                                                >
+                                                    Archive
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

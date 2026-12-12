@@ -385,9 +385,14 @@
                                 @foreach ($movementAnalytics['product_summaries'] as $item)
                                     <tr class="hover:bg-surface-subtle/70">
                                         <td class="px-3.5 py-2.5">
-                                            <a href="{{ route('products.show', $item->id) }}" class="font-medium text-ink hover:text-accent hover:underline">
-                                                {{ $item->name }}
-                                            </a>
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <a href="{{ route('products.show', $item->id) }}" class="font-medium text-ink hover:text-accent hover:underline">
+                                                    {{ $item->name }}
+                                                </a>
+                                                @if ($item->deleted_at !== null)
+                                                    <x-archived-badge />
+                                                @endif
+                                            </div>
                                             <p class="font-mono text-[11px] text-ink-subtle">{{ $item->sku }}</p>
                                         </td>
                                         <td class="whitespace-nowrap px-3.5 py-2.5 text-right font-mono text-accent">
@@ -579,9 +584,14 @@
                                 </td>
                                 <td class="px-5 py-3.5 font-medium text-ink">
                                     @if ($transaction->product)
-                                        <a href="{{ route('products.show', $transaction->product) }}" class="hover:text-accent hover:underline">
-                                            {{ $transaction->product->name }}
-                                        </a>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <a href="{{ route('products.show', $transaction->product) }}" class="hover:text-accent hover:underline">
+                                                {{ $transaction->product->name }}
+                                            </a>
+                                            @if ($transaction->product->trashed())
+                                                <x-archived-badge />
+                                            @endif
+                                        </div>
                                     @else
                                         <span class="text-ink-subtle">&mdash;</span>
                                     @endif

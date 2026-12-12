@@ -35,7 +35,7 @@ abstract class StockMovementController extends Controller
     protected function buildMovementFormData(Request $request): array
     {
         $products = Product::query()
-            ->with('supplier:id,name')
+            ->with('supplier:id,name,deleted_at')
             ->orderBy('name')
             ->get(['id', 'supplier_id', 'name', 'sku', 'quantity']);
 
@@ -49,7 +49,7 @@ abstract class StockMovementController extends Controller
 
         if (is_numeric($rawCorrectingId) && (int) $rawCorrectingId > 0) {
             $correctingTransaction = StockTransaction::query()
-                ->with('product:id,name,sku')
+                ->with('product:id,name,sku,deleted_at')
                 ->find((int) $rawCorrectingId);
 
             if ($correctingTransaction instanceof StockTransaction && $selectedProductId === null) {

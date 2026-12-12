@@ -20,6 +20,7 @@ test('unauthenticated users cannot access product management routes', function (
     $this->get(route('products.edit', $product))->assertRedirect(route('login'));
     $this->put(route('products.update', $product), ['name' => 'Updated Bolt'])->assertRedirect(route('login'));
     $this->delete(route('products.destroy', $product))->assertRedirect(route('login'));
+    $this->patch(route('products.restore', $product))->assertRedirect(route('login'));
 });
 
 test('non-admin users cannot access product management routes', function () {
@@ -232,19 +233,64 @@ test('quantity cannot be modified through product creation or edit requests and 
         ->toThrow(InvalidArgumentException::class, 'Product quantity cannot be negative.');
 });
 
-test('administrator can delete a product with no stock transactions', function () {
+test('administrator can archive and restore a zero-stock product and filter by status', function () {
     $admin = User::factory()->admin()->create();
-    $product = Product::factory()->create(['name' => 'Discontinued Gasket']);
+    $activeProduct = Product::factory()->create(['name' => 'Active Bolt', 'sku' => 'ACT-001', 'quantity' => 5]);
+    $product = Product::factory()->create(['name' => 'Discontinued Gasket', 'sku' => 'DSC-001', 'quantity' => 0]);
+
+    StockTransaction::factory()->stockIn()->create(['product_id' => $product->id, 'quantity' => 10]);
+    StockTransaction::factory()->stockOut()->create(['product_id' => $product->id, 'quantity' => 10]);
 
     $this->actingAs($admin)
         ->delete(route('products.destroy', $product))
         ->assertRedirect(route('products.index'))
         ->assertSessionHas('status');
 
-    expect(Product::query()->find($product->id))->toBeNull();
+    expect(Product::query()->find($product->id))->toBeNull()
+        ->and(Product::withTrashed()->find($product->id)?->trashed())->toBeTrue();
+
+    // All filter keeps archived products visible with Archived badge and Restore action
+    $this->actingAs($admin)
+        ->get(route('products.index'))
+        ->assertOk()
+        ->assertSee('Active Bolt')
+        ->assertSee('Discontinued Gasket')
+        ->assertSee('Archived')
+        ->assertSee('Restore');
+
+    // Active filter hides archived products
+    $this->actingAs($admin)
+        ->get(route('products.index', ['status' => 'active']))
+        ->assertOk()
+        ->assertSee('Active Bolt')
+        ->assertDontSee('Discontinued Gasket');
+
+    // Archived filter shows only archived products
+    $this->actingAs($admin)
+        ->get(route('products.index', ['status' => 'archived']))
+        ->assertOk()
+        ->assertSee('Discontinued Gasket')
+        ->assertDontSee('Active Bolt');
+
+    // Archived product detail page remains accessible with Restore action
+    $this->actingAs($admin)
+        ->get(route('products.show', $product))
+        ->assertOk()
+        ->assertSee('Discontinued Gasket')
+        ->assertSee('Archived')
+        ->assertSee('Restore Product');
+
+    // Restore product
+    $this->actingAs($admin)
+        ->patch(route('products.restore', $product))
+        ->assertRedirect(route('products.index'))
+        ->assertSessionHas('status');
+
+    expect(Product::query()->find($product->id))->not->toBeNull()
+        ->and($product->refresh()->trashed())->toBeFalse();
 });
 
-test('administrator cannot delete a product that has stock transaction records', function () {
+test('administrator cannot archive a product that still has remaining stock', function () {
     $admin = User::factory()->admin()->create();
     $product = Product::factory()->create(['name' => 'Hydraulic Hose', 'quantity' => 10]);
     StockTransaction::factory()->stockIn()->create(['product_id' => $product->id, 'quantity' => 10]);
@@ -256,13 +302,59 @@ test('administrator cannot delete a product that has stock transaction records',
         ->assertSessionHas('error');
 
     expect(session('error'))->toContain('Hydraulic Hose')
-        ->and(session('error'))->toContain('1 recorded stock transaction')
+        ->and(session('error'))->toContain('10 units in stock')
         ->and(Product::query()->find($product->id))->not->toBeNull();
 
     $this->actingAs($admin)
         ->get(route('products.show', $product))
         ->assertOk()
-        ->assertSee('cannot be deleted to preserve inventory audit history');
+        ->assertSee('cannot be archived until its stock quantity reaches zero');
+});
+
+test('sku uniqueness is preserved across archived products and cannot be assigned to archived suppliers', function () {
+    $admin = User::factory()->admin()->create();
+    $category = Category::factory()->create();
+    $activeSupplier = Supplier::factory()->create();
+    $archivedSupplier = Supplier::factory()->create();
+    $archivedSupplier->delete();
+
+    $archivedProduct = Product::factory()->create([
+        'category_id' => $category->id,
+        'supplier_id' => $activeSupplier->id,
+        'sku' => 'ARC-SKU-100',
+        'quantity' => 0,
+    ]);
+    $archivedProduct->delete();
+
+    // Cannot create a new product reusing an archived product SKU (case-insensitive)
+    $this->actingAs($admin)
+        ->from(route('products.create'))
+        ->followingRedirects()
+        ->post(route('products.store'), [
+            'name' => 'Replacement Part',
+            'sku' => 'arc-sku-100',
+            'category_id' => $category->id,
+            'supplier_id' => $activeSupplier->id,
+            'purchase_price' => '10.00',
+            'selling_price' => '15.00',
+        ])
+        ->assertOk()
+        ->assertSee('A product with this SKU already exists.');
+
+    // Cannot create a new product assigned to an archived supplier
+    $this->actingAs($admin)
+        ->from(route('products.create'))
+        ->followingRedirects()
+        ->post(route('products.store'), [
+            'name' => 'Vendor Blocked Part',
+            'sku' => 'NEW-SKU-200',
+            'category_id' => $category->id,
+            'supplier_id' => $archivedSupplier->id,
+            'purchase_price' => '10.00',
+            'selling_price' => '15.00',
+        ])
+        ->assertOk()
+        ->assertSee('The selected supplier does not exist.');
 });
 
 test('product forms validate required fields, sku uniqueness, existing category and supplier, and non-negative prices', function () {

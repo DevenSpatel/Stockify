@@ -32,7 +32,13 @@ class ProductController extends Controller
             ? (int) $rawSupplierId
             : null;
 
+        $rawStatus = strtolower(trim((string) $request->query('status', 'all')));
+        $selectedStatus = in_array($rawStatus, ['all', 'active', 'archived'], true)
+            ? $rawStatus
+            : 'all';
+
         $products = Product::query()
+            ->filterArchiveStatus($selectedStatus)
             ->with(['category', 'supplier'])
             ->withCount('stockTransactions')
             ->search($search)
@@ -43,7 +49,7 @@ class ProductController extends Controller
             ->withQueryString();
 
         $categories = Category::query()->orderBy('name')->get(['id', 'name']);
-        $suppliers = Supplier::query()->orderBy('name')->get(['id', 'name']);
+        $suppliers = Supplier::withTrashed()->orderBy('name')->get(['id', 'name', 'deleted_at']);
 
         return view('products.index', [
             'products' => $products,
@@ -52,7 +58,8 @@ class ProductController extends Controller
             'search' => $search,
             'selectedCategoryId' => $selectedCategoryId,
             'selectedSupplierId' => $selectedSupplierId,
-            'hasFilters' => $search !== '' || $selectedCategoryId !== null || $selectedSupplierId !== null,
+            'selectedStatus' => $selectedStatus,
+            'hasFilters' => $search !== '' || $selectedCategoryId !== null || $selectedSupplierId !== null || $selectedStatus !== 'all',
         ]);
     }
 
@@ -93,7 +100,7 @@ class ProductController extends Controller
             ->loadCount('stockTransactions');
 
         $recentTransactions = $product->stockTransactions()
-            ->with('supplier:id,name')
+            ->with('supplier:id,name,deleted_at')
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             ->limit(10)
@@ -159,20 +166,18 @@ class ProductController extends Controller
     }
 
     /**
-     * Remove the specified product if it has no recorded stock transactions.
+     * Archive (soft-delete) the specified product if it has zero stock on hand.
      */
     public function destroy(Product $product): RedirectResponse
     {
-        $transactionCount = $product->stockTransactions()->count();
-
-        if ($transactionCount > 0) {
+        if ((int) $product->quantity > 0) {
             return redirect()
                 ->route('products.index')
                 ->with(
                     'error',
-                    "Cannot delete product \"{$product->name}\" because it has {$transactionCount} recorded stock "
-                    .Str::plural('transaction', $transactionCount)
-                    .'. Stock history must be preserved.'
+                    "Cannot archive product \"{$product->name}\" because it still has {$product->quantity} "
+                    .Str::plural('unit', (int) $product->quantity)
+                    .' in stock. Reduce stock to zero before archiving.'
                 );
         }
 
@@ -185,12 +190,44 @@ class ProductController extends Controller
                 ->route('products.index')
                 ->with(
                     'error',
-                    "Cannot delete product \"{$name}\" because it is still referenced by existing stock transactions."
+                    "Unable to archive product \"{$name}\"."
                 );
         }
 
         return redirect()
             ->route('products.index')
-            ->with('status', "Product \"{$name}\" deleted successfully.");
+            ->with('status', "Product \"{$name}\" archived successfully.");
+    }
+
+    /**
+     * Restore a previously archived product back into the active catalog.
+     */
+    public function restore(Product $product): RedirectResponse
+    {
+        if (! $product->trashed()) {
+            return redirect()
+                ->route('products.index')
+                ->with('status', "Product \"{$product->name}\" is already active.");
+        }
+
+        $duplicateSkuExists = Product::withTrashed()
+            ->whereKeyNot($product->id)
+            ->whereRaw('LOWER(sku) = ?', [mb_strtolower($product->sku)])
+            ->exists();
+
+        if ($duplicateSkuExists) {
+            return redirect()
+                ->route('products.index')
+                ->with(
+                    'error',
+                    "Cannot restore product \"{$product->name}\" because another product already uses SKU \"{$product->sku}\"."
+                );
+        }
+
+        $product->restore();
+
+        return redirect()
+            ->route('products.index')
+            ->with('status', "Product \"{$product->name}\" restored successfully.");
     }
 }

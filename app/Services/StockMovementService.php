@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Product;
 use App\Models\StockTransaction;
+use App\Models\Supplier;
 use App\StockTransactionType;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -81,8 +82,20 @@ class StockMovementService
 
             if (! $product instanceof Product) {
                 throw ValidationException::withMessages([
-                    'product_id' => 'The selected product could not be found.',
+                    'product_id' => 'The selected product could not be found or has been archived.',
                 ]);
+            }
+
+            if ($type === StockTransactionType::StockIn && isset($data['supplier_id'])) {
+                $supplierExists = Supplier::query()
+                    ->whereKey((int) $data['supplier_id'])
+                    ->exists();
+
+                if (! $supplierExists) {
+                    throw ValidationException::withMessages([
+                        'supplier_id' => 'The selected supplier could not be found or has been archived.',
+                    ]);
+                }
             }
 
             $currentQuantity = (int) $product->quantity;

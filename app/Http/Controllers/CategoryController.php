@@ -98,7 +98,7 @@ class CategoryController extends Controller
      */
     public function destroy(Category $category): RedirectResponse
     {
-        $productCount = $category->products()->count();
+        $productCount = $category->products()->withTrashed()->count();
 
         if ($productCount > 0) {
             return redirect()

@@ -107,7 +107,7 @@ class StoreSupplierRequest extends FormRequest
                 $companyName = $this->input('company_name');
 
                 if (is_string($name) && $name !== '') {
-                    $duplicateRecord = Supplier::query()
+                    $duplicateRecord = Supplier::withTrashed()
                         ->when($supplier instanceof Supplier, fn ($query) => $query->whereKeyNot($supplier->id))
                         ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
                         ->when(
@@ -133,7 +133,7 @@ class StoreSupplierRequest extends FormRequest
                 $email = $this->input('email');
 
                 if (is_string($email) && $email !== '') {
-                    $duplicateEmail = Supplier::query()
+                    $duplicateEmail = Supplier::withTrashed()
                         ->when($supplier instanceof Supplier, fn ($query) => $query->whereKeyNot($supplier->id))
                         ->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])
                         ->exists();

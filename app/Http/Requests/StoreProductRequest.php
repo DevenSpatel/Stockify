@@ -72,7 +72,7 @@ class StoreProductRequest extends FormRequest
                 Rule::unique('products', 'sku')->ignore($product),
             ],
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
-            'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')],
+            'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')->withoutTrashed()],
             'description' => ['nullable', 'string', 'max:5000'],
             'purchase_price' => ['required', 'numeric', 'min:0', 'max:9999999999.99', 'decimal:0,2'],
             'selling_price' => ['required', 'numeric', 'min:0', 'max:9999999999.99', 'decimal:0,2'],
@@ -98,7 +98,7 @@ class StoreProductRequest extends FormRequest
 
             $product = $this->route('product');
 
-            $duplicateExists = Product::query()
+            $duplicateExists = Product::withTrashed()
                 ->when($product instanceof Product, fn ($query) => $query->whereKeyNot($product->id))
                 ->whereRaw('LOWER(sku) = ?', [mb_strtolower($sku)])
                 ->exists();

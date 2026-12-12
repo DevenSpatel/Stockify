@@ -25,12 +25,14 @@
             >
                 Back to History
             </a>
-            <a
-                href="{{ $compensatingRoute }}"
-                class="inline-flex items-center rounded-md bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover"
-            >
-                {{ $compensatingLabel }}
-            </a>
+            @if ($transaction->product && ! $transaction->product->trashed())
+                <a
+                    href="{{ $compensatingRoute }}"
+                    class="inline-flex items-center rounded-md bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover"
+                >
+                    {{ $compensatingLabel }}
+                </a>
+            @endif
         </x-slot:actions>
     </x-page-header>
 
@@ -53,9 +55,14 @@
                 <dt class="text-xs font-medium uppercase tracking-wider text-ink-muted">Product</dt>
                 <dd class="mt-1 text-sm font-medium text-ink">
                     @if ($transaction->product)
-                        <a href="{{ route('products.show', $transaction->product) }}" class="hover:text-accent hover:underline">
-                            {{ $transaction->product->name }}
-                        </a>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <a href="{{ route('products.show', $transaction->product) }}" class="hover:text-accent hover:underline">
+                                {{ $transaction->product->name }}
+                            </a>
+                            @if ($transaction->product->trashed())
+                                <x-archived-badge />
+                            @endif
+                        </div>
                     @else
                         <span class="text-ink-subtle">&mdash;</span>
                     @endif
@@ -79,9 +86,14 @@
                 <dt class="text-xs font-medium uppercase tracking-wider text-ink-muted">Supplier</dt>
                 <dd class="mt-1 text-sm text-ink">
                     @if ($transaction->supplier)
-                        <a href="{{ route('suppliers.show', $transaction->supplier) }}" class="hover:text-accent hover:underline">
-                            {{ $transaction->supplier->name }}
-                        </a>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <a href="{{ route('suppliers.show', $transaction->supplier) }}" class="hover:text-accent hover:underline">
+                                {{ $transaction->supplier->name }}
+                            </a>
+                            @if ($transaction->supplier->trashed())
+                                <x-archived-badge />
+                            @endif
+                        </div>
                     @elseif ($transaction->product?->supplier && $isStockIn)
                         <span class="text-ink-muted">{{ $transaction->product->supplier->name }} (Catalog default)</span>
                     @else

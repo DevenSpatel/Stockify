@@ -55,7 +55,7 @@ class ReportController extends Controller
     {
         $filters = $request->filters();
         $report = $this->reportService->getStockInReport($filters);
-        $options = $this->reportService->getFilterOptions();
+        $options = $this->reportService->getFilterOptions(includeArchived: true);
 
         return view('reports.stock-in', [
             'transactions' => $report['transactions'],
@@ -75,7 +75,7 @@ class ReportController extends Controller
     {
         $filters = $request->filters();
         $report = $this->reportService->getStockOutReport($filters);
-        $options = $this->reportService->getFilterOptions();
+        $options = $this->reportService->getFilterOptions(includeArchived: true);
 
         return view('reports.stock-out', [
             'transactions' => $report['transactions'],
@@ -95,7 +95,7 @@ class ReportController extends Controller
     {
         $filters = $request->filters();
         $report = $this->reportService->getStockMovementReport($filters);
-        $options = $this->reportService->getFilterOptions();
+        $options = $this->reportService->getFilterOptions(includeArchived: true);
 
         return view('reports.stock-movement', [
             'transactions' => $report['transactions'],

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use InvalidArgumentException;
 
 #[Fillable([
@@ -26,7 +27,7 @@ use InvalidArgumentException;
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     public const DEFAULT_LOW_STOCK_THRESHOLD = 5;
 
@@ -92,7 +93,7 @@ class Product extends Model
                 .$alphabet[random_int(0, strlen($alphabet) - 1)];
 
             $sku = sprintf('%s-%s-%s', $prefix, $digits, $letters);
-        } while (static::query()->whereRaw('LOWER(sku) = ?', [mb_strtolower($sku)])->exists());
+        } while (static::withTrashed()->whereRaw('LOWER(sku) = ?', [mb_strtolower($sku)])->exists());
 
         return $sku;
     }
@@ -185,6 +186,21 @@ class Product extends Model
     }
 
     /**
+     * Scope products by archive status (all, active, or archived).
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeFilterArchiveStatus(Builder $query, ?string $status): Builder
+    {
+        return match ($status) {
+            'active' => $query,
+            'archived' => $query->onlyTrashed(),
+            default => $query->withTrashed(),
+        };
+    }
+
+    /**
      * Scope products with low stock (above zero and at or below threshold).
      *
      * @param  Builder<self>  $query
@@ -269,7 +285,7 @@ class Product extends Model
      */
     public function supplier(): BelongsTo
     {
-        return $this->belongsTo(Supplier::class);
+        return $this->belongsTo(Supplier::class)->withTrashed();
     }
 
     /**

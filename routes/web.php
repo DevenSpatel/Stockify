@@ -24,8 +24,14 @@ Route::middleware(['auth', 'admin'])->group(function (): void {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
     Route::resource('categories', CategoryController::class);
-    Route::resource('suppliers', SupplierController::class);
-    Route::resource('products', ProductController::class);
+    Route::resource('suppliers', SupplierController::class)->withTrashed(['show']);
+    Route::patch('/suppliers/{supplier}/restore', [SupplierController::class, 'restore'])
+        ->withTrashed()
+        ->name('suppliers.restore');
+    Route::resource('products', ProductController::class)->withTrashed(['show']);
+    Route::patch('/products/{product}/restore', [ProductController::class, 'restore'])
+        ->withTrashed()
+        ->name('products.restore');
     Route::patch('/products/{product}/threshold', [ProductController::class, 'updateThreshold'])->name('products.threshold.update');
 
     Route::get('/stock-in', [StockInController::class, 'index'])->name('stock-in.index');

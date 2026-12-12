@@ -258,7 +258,7 @@ class ReportExportService
         $generatedAt = CarbonImmutable::now($timezone);
 
         $products = $dataset['query']
-            ->with(['category:id,name', 'supplier:id,name'])
+            ->with(['category:id,name', 'supplier:id,name,deleted_at'])
             ->orderByDesc(DB::raw('quantity * purchase_price'))
             ->orderBy('name')
             ->get();
@@ -481,7 +481,7 @@ class ReportExportService
         }
 
         if (isset($filters['product_id']) && $filters['product_id'] !== null) {
-            $product = Product::query()->find((int) $filters['product_id'], ['id', 'name', 'sku']);
+            $product = Product::withTrashed()->find((int) $filters['product_id'], ['id', 'name', 'sku']);
             if ($product instanceof Product) {
                 $labels[] = "Product: {$product->name} ({$product->sku})";
             }
@@ -495,7 +495,7 @@ class ReportExportService
         }
 
         if (isset($filters['supplier_id']) && $filters['supplier_id'] !== null) {
-            $supplier = Supplier::query()->find((int) $filters['supplier_id'], ['id', 'name']);
+            $supplier = Supplier::withTrashed()->find((int) $filters['supplier_id'], ['id', 'name']);
             if ($supplier instanceof Supplier) {
                 $labels[] = "Supplier: {$supplier->name}";
             }

@@ -68,7 +68,7 @@ class DashboardAnalyticsService
     public function getLowStockProducts(int $limit = 8): Collection
     {
         return Product::query()
-            ->with(['category:id,name', 'supplier:id,name'])
+            ->with(['category:id,name', 'supplier:id,name,deleted_at'])
             ->lowStock()
             ->orderBy('quantity')
             ->orderBy('name')
@@ -84,7 +84,7 @@ class DashboardAnalyticsService
     public function getOutOfStockProducts(int $limit = 5): Collection
     {
         return Product::query()
-            ->with(['category:id,name', 'supplier:id,name'])
+            ->with(['category:id,name', 'supplier:id,name,deleted_at'])
             ->outOfStock()
             ->orderBy('name')
             ->limit($limit)
@@ -99,7 +99,7 @@ class DashboardAnalyticsService
     public function getRecentTransactions(int $limit = 8): Collection
     {
         return StockTransaction::query()
-            ->with(['product:id,name,sku'])
+            ->with(['product:id,name,sku,deleted_at'])
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             ->limit($limit)
@@ -244,11 +244,12 @@ class DashboardAnalyticsService
                 ->toBase()
                 ->join('products', 'stock_transactions.product_id', '=', 'products.id')
                 ->whereBetween('stock_transactions.transaction_date', [$fromStart, $toEnd])
-                ->groupBy('products.id', 'products.name', 'products.sku')
+                ->groupBy('products.id', 'products.name', 'products.sku', 'products.deleted_at')
                 ->select([
                     'products.id',
                     'products.name',
                     'products.sku',
+                    'products.deleted_at',
                 ])
                 ->selectRaw('COALESCE(SUM(CASE WHEN stock_transactions.type = ? THEN stock_transactions.quantity ELSE 0 END), 0) as stock_in_total', [StockTransactionType::StockIn->value])
                 ->selectRaw('COALESCE(SUM(CASE WHEN stock_transactions.type = ? THEN stock_transactions.quantity ELSE 0 END), 0) as stock_out_total', [StockTransactionType::StockOut->value])

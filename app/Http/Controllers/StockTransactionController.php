@@ -24,7 +24,7 @@ class StockTransactionController extends Controller
         $filters = $request->filters();
 
         $transactions = StockTransaction::query()
-            ->with(['product:id,name,sku,quantity', 'supplier:id,name'])
+            ->with(['product:id,name,sku,quantity,deleted_at', 'supplier:id,name,deleted_at'])
             ->searchProduct($filters['search'])
             ->filterType($filters['type'])
             ->filterDateRange($filters['date_from'], $filters['date_to'])
@@ -62,12 +62,13 @@ class StockTransactionController extends Controller
     public function show(StockTransaction $stockTransaction): View
     {
         $stockTransaction->load([
+            'product:id,category_id,supplier_id,name,sku,quantity,deleted_at',
             'product.category:id,name',
-            'product.supplier:id,name',
-            'supplier:id,name',
-            'correctedTransaction.product:id,name,sku',
-            'compensatingTransactions.product:id,name,sku',
-            'compensatingTransactions.supplier:id,name',
+            'product.supplier:id,name,deleted_at',
+            'supplier:id,name,deleted_at',
+            'correctedTransaction.product:id,name,sku,deleted_at',
+            'compensatingTransactions.product:id,name,sku,deleted_at',
+            'compensatingTransactions.supplier:id,name,deleted_at',
         ]);
 
         return view('stock-transactions.show', [

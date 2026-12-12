@@ -17,6 +17,7 @@ test('unauthenticated users cannot access supplier management routes', function 
     $this->get(route('suppliers.edit', $supplier))->assertRedirect(route('login'));
     $this->put(route('suppliers.update', $supplier), ['name' => 'Updated'])->assertRedirect(route('login'));
     $this->delete(route('suppliers.destroy', $supplier))->assertRedirect(route('login'));
+    $this->patch(route('suppliers.restore', $supplier))->assertRedirect(route('login'));
 });
 
 test('non-admin users cannot access supplier management routes', function () {
@@ -123,32 +124,72 @@ test('administrator can update an existing supplier', function () {
         ->and($supplier->address)->toBe('900 Foundry Rd, Portland, OR');
 });
 
-test('administrator can delete an unused supplier', function () {
+test('administrator can archive and restore suppliers while preserving linked products and filtering by status', function () {
     $admin = User::factory()->admin()->create();
-    $supplier = Supplier::factory()->create(['name' => 'Unused Vendor']);
+    $activeSupplier = Supplier::factory()->create(['name' => 'Active Vendor']);
+    $supplier = Supplier::factory()->create(['name' => 'Primary Steel Co', 'email' => 'steel@example.com']);
+    $product = Product::factory()->create(['supplier_id' => $supplier->id, 'name' => 'Steel Beam']);
 
     $this->actingAs($admin)
         ->delete(route('suppliers.destroy', $supplier))
         ->assertRedirect(route('suppliers.index'))
         ->assertSessionHas('status');
 
-    expect(Supplier::query()->find($supplier->id))->toBeNull();
-});
+    expect(Supplier::query()->find($supplier->id))->toBeNull()
+        ->and(Supplier::withTrashed()->find($supplier->id)?->trashed())->toBeTrue()
+        ->and($product->refresh()->supplier_id)->toBe($supplier->id)
+        ->and($product->supplier?->name)->toBe('Primary Steel Co');
 
-test('administrator cannot delete a supplier associated with existing products', function () {
-    $admin = User::factory()->admin()->create();
-    $supplier = Supplier::factory()->create(['name' => 'Primary Steel Co']);
-    Product::factory()->count(3)->create(['supplier_id' => $supplier->id]);
+    // All filter keeps archived suppliers visible with Archived badge and Restore action
+    $this->actingAs($admin)
+        ->get(route('suppliers.index'))
+        ->assertOk()
+        ->assertSee('Active Vendor')
+        ->assertSee('Primary Steel Co')
+        ->assertSee('Archived')
+        ->assertSee('Restore');
 
-    $response = $this->actingAs($admin)
-        ->delete(route('suppliers.destroy', $supplier));
+    // Active filter hides archived suppliers
+    $this->actingAs($admin)
+        ->get(route('suppliers.index', ['status' => 'active']))
+        ->assertOk()
+        ->assertSee('Active Vendor')
+        ->assertDontSee('Primary Steel Co');
 
-    $response->assertRedirect(route('suppliers.index'))
-        ->assertSessionHas('error');
+    // Archived filter shows only archived suppliers
+    $this->actingAs($admin)
+        ->get(route('suppliers.index', ['status' => 'archived']))
+        ->assertOk()
+        ->assertSee('Primary Steel Co')
+        ->assertDontSee('Active Vendor');
 
-    expect(session('error'))->toContain('Primary Steel Co')
-        ->and(session('error'))->toContain('3 existing products')
-        ->and(Supplier::query()->find($supplier->id))->not->toBeNull();
+    // Archived supplier detail page remains accessible with Restore button
+    $this->actingAs($admin)
+        ->get(route('suppliers.show', $supplier))
+        ->assertOk()
+        ->assertSee('Primary Steel Co')
+        ->assertSee('Archived')
+        ->assertSee('Restore Supplier');
+
+    // Creating a new supplier with the same email as an archived supplier is rejected
+    $this->actingAs($admin)
+        ->from(route('suppliers.create'))
+        ->followingRedirects()
+        ->post(route('suppliers.store'), [
+            'name' => 'Duplicate Email Vendor',
+            'email' => 'STEEL@example.com',
+        ])
+        ->assertOk()
+        ->assertSee('A supplier with this email address already exists.');
+
+    // Restore supplier
+    $this->actingAs($admin)
+        ->patch(route('suppliers.restore', $supplier))
+        ->assertRedirect(route('suppliers.index'))
+        ->assertSessionHas('status');
+
+    expect(Supplier::query()->find($supplier->id))->not->toBeNull()
+        ->and($supplier->refresh()->trashed())->toBeFalse();
 });
 
 test('supplier search filters by name, company, email, or phone', function () {
