@@ -339,7 +339,7 @@ class ReportService
      * @param  array<string, mixed>  $filters
      * @return array{
      *     products: LengthAwarePaginator,
-     *     categoryBreakdown: Collection<int, object>,
+     *     category_breakdown: Collection<int, object>,
      *     summary: array{
      *         total_skus: int,
      *         in_stock_skus: int,
@@ -363,7 +363,7 @@ class ReportService
 
         return [
             'products' => $products,
-            'categoryBreakdown' => $data['categoryBreakdown'],
+            'category_breakdown' => $data['category_breakdown'],
             'summary' => $data['summary'],
         ];
     }
@@ -374,7 +374,7 @@ class ReportService
      * @param  array<string, mixed>  $filters
      * @return array{
      *     query: Builder<Product>,
-     *     categoryBreakdown: Collection<int, object>,
+     *     category_breakdown: Collection<int, object>,
      *     summary: array{
      *         total_skus: int,
      *         in_stock_skus: int,
@@ -434,7 +434,7 @@ class ReportService
 
         return [
             'query' => $baseQuery,
-            'categoryBreakdown' => $categoryBreakdown,
+            'category_breakdown' => $categoryBreakdown,
             'summary' => [
                 'total_skus' => (int) ($summaryRow->total_skus ?? 0),
                 'in_stock_skus' => (int) ($summaryRow->in_stock_skus ?? 0),

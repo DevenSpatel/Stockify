@@ -32,7 +32,7 @@ class DashboardController extends Controller
             'recentTransactions' => $recentTransactions,
             'dateFrom' => $range['from']->format('Y-m-d'),
             'dateTo' => $range['to']->format('Y-m-d'),
-            'isCustomRange' => $range['isCustom'],
+            'isCustomRange' => $range['is_custom'],
         ]);
     }
 }

@@ -140,7 +140,7 @@ class ReportController extends Controller
 
         return view('reports.valuation', [
             'products' => $report['products'],
-            'categoryBreakdown' => $report['categoryBreakdown'],
+            'categoryBreakdown' => $report['category_breakdown'],
             'summary' => $report['summary'],
             'filters' => $filters,
             'hasFilters' => $this->hasActiveFilters($filters, ['search', 'product_id', 'category_id', 'supplier_id', 'stock_status']),

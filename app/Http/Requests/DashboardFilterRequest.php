@@ -132,7 +132,7 @@ class DashboardFilterRequest extends FormRequest
      * @return array{
      *     from: CarbonImmutable,
      *     to: CarbonImmutable,
-     *     isCustom: bool,
+     *     is_custom: bool,
      * }
      */
     public function dateRange(): array
@@ -150,7 +150,7 @@ class DashboardFilterRequest extends FormRequest
             return [
                 'from' => $today->subDays(self::DEFAULT_DAYS - 1)->startOfDay(),
                 'to' => $today->endOfDay(),
-                'isCustom' => false,
+                'is_custom' => false,
             ];
         }
 
@@ -165,7 +165,7 @@ class DashboardFilterRequest extends FormRequest
             return [
                 'from' => $from,
                 'to' => $to,
-                'isCustom' => true,
+                'is_custom' => true,
             ];
         }
 
@@ -176,14 +176,14 @@ class DashboardFilterRequest extends FormRequest
             return [
                 'from' => $from,
                 'to' => $to,
-                'isCustom' => true,
+                'is_custom' => true,
             ];
         }
 
         return [
             'from' => CarbonImmutable::parse($rawFrom, $timezone)->startOfDay(),
             'to' => CarbonImmutable::parse($rawTo, $timezone)->endOfDay(),
-            'isCustom' => true,
+            'is_custom' => true,
         ];
     }
 }

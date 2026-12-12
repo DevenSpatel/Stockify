@@ -268,7 +268,7 @@ class ReportExportService
 
         return Pdf::loadView('reports.pdf.valuation', [
             'products' => $products,
-            'categoryBreakdown' => $dataset['categoryBreakdown'],
+            'categoryBreakdown' => $dataset['category_breakdown'],
             'summary' => $dataset['summary'],
             'activeFilters' => $activeFilters,
             'generatedAt' => $generatedAt,
