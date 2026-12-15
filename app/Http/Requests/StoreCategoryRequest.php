@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\NormalizesRequestInputs;
 use App\Models\Category;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,6 +11,8 @@ use Illuminate\Validation\Validator;
 
 class StoreCategoryRequest extends FormRequest
 {
+    use NormalizesRequestInputs;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -23,12 +26,9 @@ class StoreCategoryRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        $name = is_string($this->input('name')) ? trim($this->input('name')) : $this->input('name');
-        $description = is_string($this->input('description')) ? trim($this->input('description')) : $this->input('description');
-
         $this->merge([
-            'name' => $name,
-            'description' => $description === '' ? null : $description,
+            'name' => $this->trimInput('name'),
+            'description' => $this->trimInput('description', emptyToNull: true),
         ]);
     }
 

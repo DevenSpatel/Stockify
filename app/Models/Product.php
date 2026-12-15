@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 #[Fillable([
@@ -93,29 +94,47 @@ class Product extends Model
                 .$alphabet[random_int(0, strlen($alphabet) - 1)];
 
             $sku = sprintf('%s-%s-%s', $prefix, $digits, $letters);
-        } while (static::withTrashed()->whereRaw('LOWER(sku) = ?', [mb_strtolower($sku)])->exists());
+        } while (static::skuExists($sku));
 
         return $sku;
     }
 
     /**
+     * Determine whether a SKU already exists on any active or archived product.
+     */
+    public static function skuExists(string $sku, ?int $ignoreId = null): bool
+    {
+        if ($sku === '') {
+            return false;
+        }
+
+        return static::withTrashed()
+            ->when($ignoreId !== null, fn (Builder $query) => $query->whereKeyNot($ignoreId))
+            ->whereRaw('LOWER(sku) = ?', [mb_strtolower($sku)])
+            ->exists();
+    }
+
+    /**
      * Compute aggregate catalog counts, stock status counts, and inventory valuation totals.
      *
+     * @param  Builder<self>|null  $query
      * @return array{
      *     total_products: int,
      *     total_units: int,
+     *     in_stock_skus: int,
      *     low_stock_count: int,
      *     out_of_stock_count: int,
      *     total_purchase_value: float,
      *     total_selling_value: float,
      * }
      */
-    public static function catalogSummary(): array
+    public static function catalogSummary(?Builder $query = null): array
     {
-        $stats = static::query()
+        $stats = ($query !== null ? (clone $query) : static::query())
             ->toBase()
             ->selectRaw('COUNT(*) as total_products')
             ->selectRaw('COALESCE(SUM(quantity), 0) as total_units')
+            ->selectRaw('COALESCE(SUM(CASE WHEN quantity > 0 THEN 1 ELSE 0 END), 0) as in_stock_skus')
             ->selectRaw('COALESCE(SUM(CASE WHEN quantity > 0 AND quantity <= low_stock_threshold THEN 1 ELSE 0 END), 0) as low_stock_count')
             ->selectRaw('COALESCE(SUM(CASE WHEN quantity = 0 THEN 1 ELSE 0 END), 0) as out_of_stock_count')
             ->selectRaw('COALESCE(SUM(quantity * purchase_price), 0) as total_purchase_value')
@@ -125,11 +144,36 @@ class Product extends Model
         return [
             'total_products' => (int) ($stats->total_products ?? 0),
             'total_units' => (int) ($stats->total_units ?? 0),
+            'in_stock_skus' => (int) ($stats->in_stock_skus ?? 0),
             'low_stock_count' => (int) ($stats->low_stock_count ?? 0),
             'out_of_stock_count' => (int) ($stats->out_of_stock_count ?? 0),
             'total_purchase_value' => round((float) ($stats->total_purchase_value ?? 0), 2),
             'total_selling_value' => round((float) ($stats->total_selling_value ?? 0), 2),
         ];
+    }
+
+    /**
+     * Calculate inventory value for a given unit quantity and unit price, rounded to two decimal places.
+     */
+    public static function calculateValue(int $quantity, int|float|string|null $unitPrice): float
+    {
+        return round($quantity * round((float) ($unitPrice ?? 0), 2), 2);
+    }
+
+    /**
+     * Resolve a human-readable stock status label from raw quantity and threshold values.
+     */
+    public static function resolveStockStatusLabel(int $quantity, int $threshold): string
+    {
+        if ($quantity === 0) {
+            return 'Out of Stock';
+        }
+
+        if ($quantity > 0 && $quantity <= $threshold) {
+            return 'Low Stock';
+        }
+
+        return 'In Stock';
     }
 
     /**
@@ -201,6 +245,30 @@ class Product extends Model
     }
 
     /**
+     * Scope products that have at least one unit on hand (quantity > 0).
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeInStock(Builder $query): Builder
+    {
+        return $query->where($this->qualifyColumn('quantity'), '>', 0);
+    }
+
+    /**
+     * Scope products ordered by inventory purchase value descending.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeOrderByPurchaseValueDesc(Builder $query): Builder
+    {
+        return $query->orderByDesc(
+            DB::raw($this->qualifyColumn('quantity').' * '.$this->qualifyColumn('purchase_price'))
+        );
+    }
+
+    /**
      * Scope products with low stock (above zero and at or below threshold).
      *
      * @param  Builder<self>  $query
@@ -257,15 +325,26 @@ class Product extends Model
      */
     public function stockStatusLabel(): string
     {
-        if ($this->isOutOfStock()) {
-            return 'Out of Stock';
-        }
+        return static::resolveStockStatusLabel(
+            (int) $this->quantity,
+            (int) $this->low_stock_threshold,
+        );
+    }
 
-        if ($this->isLowStock()) {
-            return 'Low Stock';
-        }
+    /**
+     * Calculate the inventory purchase value for this product (quantity x purchase price).
+     */
+    public function purchaseValue(): float
+    {
+        return static::calculateValue((int) $this->quantity, $this->purchase_price);
+    }
 
-        return 'In Stock';
+    /**
+     * Calculate the potential selling value for this product (quantity x selling price).
+     */
+    public function sellingValue(): float
+    {
+        return static::calculateValue((int) $this->quantity, $this->selling_price);
     }
 
     /**

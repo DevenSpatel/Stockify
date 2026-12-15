@@ -5,19 +5,14 @@ namespace App\Services;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Supplier;
+use App\Services\Exports\CsvExportWriter;
+use App\Services\Exports\TabularExportFormat;
+use App\Services\Exports\XlsxExportWriter;
 use App\StockTransactionType;
-use App\Support\Currency;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder as BaseQueryBuilder;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
-use OpenSpout\Common\Entity\Cell;
-use OpenSpout\Common\Entity\Cell\NumericCell;
-use OpenSpout\Common\Entity\Cell\StringCell;
-use OpenSpout\Common\Entity\Row;
-use OpenSpout\Common\Entity\Style\Style;
-use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -25,6 +20,8 @@ class ReportExportService
 {
     public function __construct(
         private readonly ReportService $reportService,
+        private readonly CsvExportWriter $csvWriter,
+        private readonly XlsxExportWriter $xlsxWriter,
     ) {}
 
     /**
@@ -32,7 +29,7 @@ class ReportExportService
      *
      * @param  array<string, mixed>  $filters
      */
-    public function exportInventory(array $filters, string $format): StreamedResponse|BinaryFileResponse
+    public function exportInventory(array $filters, TabularExportFormat|string $format): StreamedResponse|BinaryFileResponse
     {
         $headings = [
             'SKU',
@@ -80,11 +77,9 @@ class ReportExportService
                 $threshold = (int) $row->low_stock_threshold;
                 $purchasePrice = round((float) $row->purchase_price, 2);
                 $sellingPrice = round((float) $row->selling_price, 2);
-                $purchaseValue = round($quantity * $purchasePrice, 2);
-                $sellingValue = round($quantity * $sellingPrice, 2);
-                $status = $quantity === 0
-                    ? 'Out of Stock'
-                    : ($quantity <= $threshold ? 'Low Stock' : 'In Stock');
+                $purchaseValue = Product::calculateValue($quantity, $purchasePrice);
+                $sellingValue = Product::calculateValue($quantity, $sellingPrice);
+                $status = Product::resolveStockStatusLabel($quantity, $threshold);
 
                 return [
                     ['type' => 'string', 'value' => (string) $row->sku],
@@ -109,7 +104,7 @@ class ReportExportService
      *
      * @param  array<string, mixed>  $filters
      */
-    public function exportStockIn(array $filters, string $format): StreamedResponse|BinaryFileResponse
+    public function exportStockIn(array $filters, TabularExportFormat|string $format): StreamedResponse|BinaryFileResponse
     {
         $filters['type'] = StockTransactionType::StockIn->value;
 
@@ -154,7 +149,7 @@ class ReportExportService
      *
      * @param  array<string, mixed>  $filters
      */
-    public function exportStockOut(array $filters, string $format): StreamedResponse|BinaryFileResponse
+    public function exportStockOut(array $filters, TabularExportFormat|string $format): StreamedResponse|BinaryFileResponse
     {
         $filters['type'] = StockTransactionType::StockOut->value;
 
@@ -197,7 +192,7 @@ class ReportExportService
      *
      * @param  array<string, mixed>  $filters
      */
-    public function exportTransactionHistory(array $filters, string $format): StreamedResponse|BinaryFileResponse
+    public function exportTransactionHistory(array $filters, TabularExportFormat|string $format): StreamedResponse|BinaryFileResponse
     {
         $headings = [
             'Transaction ID',
@@ -259,7 +254,7 @@ class ReportExportService
 
         $products = $dataset['query']
             ->with(['category:id,name', 'supplier:id,name,deleted_at'])
-            ->orderByDesc(DB::raw('quantity * purchase_price'))
+            ->orderByPurchaseValueDesc()
             ->orderBy('name')
             ->get();
 
@@ -314,144 +309,28 @@ class ReportExportService
      * @param  callable(object): list<array{type: 'string'|'int'|'currency', value: string|int|float}>  $rowMapper
      */
     private function exportTabularDataset(
-        string $format,
+        TabularExportFormat|string $format,
         string $filenameBase,
         string $sheetTitle,
         array $headings,
         BaseQueryBuilder $query,
         callable $rowMapper,
     ): StreamedResponse|BinaryFileResponse {
-        $normalizedFormat = strtolower($format) === 'xlsx' ? 'xlsx' : 'csv';
-
-        if ($normalizedFormat === 'xlsx') {
-            return $this->downloadXlsx($filenameBase.'.xlsx', $sheetTitle, $headings, $query, $rowMapper);
-        }
-
-        return $this->streamCsv($filenameBase.'.csv', $headings, $query, $rowMapper);
-    }
-
-    /**
-     * Stream rows directly to the HTTP response as UTF-8 CSV.
-     *
-     * @param  list<string>  $headings
-     * @param  callable(object): list<array{type: 'string'|'int'|'currency', value: string|int|float}>  $rowMapper
-     */
-    private function streamCsv(
-        string $filename,
-        array $headings,
-        BaseQueryBuilder $query,
-        callable $rowMapper,
-    ): StreamedResponse {
-        return response()->streamDownload(function () use ($headings, $query, $rowMapper): void {
-            $handle = fopen('php://output', 'w');
-
-            if ($handle === false) {
-                return;
-            }
-
-            fwrite($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, $headings);
-
-            foreach ($query->cursor() as $record) {
-                $cells = $rowMapper($record);
-                $csvRow = [];
-
-                foreach ($cells as $cell) {
-                    $csvRow[] = match ($cell['type']) {
-                        'int' => (string) (int) $cell['value'],
-                        'currency' => Currency::format($cell['value']),
-                        default => $this->sanitizeSpreadsheetText((string) $cell['value']),
-                    };
-                }
-
-                fputcsv($handle, $csvRow);
-            }
-
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
-    }
-
-    /**
-     * Stream rows into an OpenSpout XLSX workbook and download with automatic cleanup.
-     *
-     * @param  list<string>  $headings
-     * @param  callable(object): list<array{type: 'string'|'int'|'currency', value: string|int|float}>  $rowMapper
-     */
-    private function downloadXlsx(
-        string $filename,
-        string $sheetTitle,
-        array $headings,
-        BaseQueryBuilder $query,
-        callable $rowMapper,
-    ): BinaryFileResponse {
-        $baseTempPath = tempnam(sys_get_temp_dir(), 'stockify_export_');
-        $xlsxPath = $baseTempPath !== false
-            ? $baseTempPath.'.xlsx'
-            : storage_path('app/'.uniqid('stockify_export_', true).'.xlsx');
-
-        if ($baseTempPath !== false && file_exists($baseTempPath)) {
-            @unlink($baseTempPath);
-        }
-
-        $writer = new Writer;
-        $writer->openToFile($xlsxPath);
-        $writer->getCurrentSheet()->setName(substr($sheetTitle, 0, 31));
-
-        $headerStyle = new Style(
-            fontBold: true,
-            backgroundColor: 'EAECE9',
-        );
-        $currencyStyle = new Style(format: '[$₹-4009]#,##,##0.00');
-        $integerStyle = new Style(format: '#,##0');
-
-        $headerCells = array_map(
-            fn (string $heading): Cell => new StringCell($heading, $headerStyle),
-            $headings
-        );
-        $writer->addRow(new Row($headerCells));
-
-        foreach ($query->cursor() as $record) {
-            $mapped = $rowMapper($record);
-            $cells = [];
-
-            foreach ($mapped as $cell) {
-                $cells[] = match ($cell['type']) {
-                    'int' => new NumericCell((int) $cell['value'], $integerStyle),
-                    'currency' => new NumericCell((float) $cell['value'], $currencyStyle),
-                    default => new StringCell($this->sanitizeSpreadsheetText((string) $cell['value'])),
-                };
-            }
-
-            $writer->addRow(new Row($cells));
-        }
-
-        $writer->close();
-
-        return response()->download($xlsxPath, $filename, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'X-Content-Type-Options' => 'nosniff',
-        ])->deleteFileAfterSend(true);
-    }
-
-    /**
-     * Neutralize spreadsheet formula injection characters in exported string values.
-     */
-    private function sanitizeSpreadsheetText(string $value): string
-    {
-        if ($value === '') {
-            return '';
-        }
-
-        $firstChar = $value[0];
-
-        if (in_array($firstChar, ['=', '+', '-', '@', "\t", "\r"], true)) {
-            return "'".$value;
-        }
-
-        return $value;
+        return match (TabularExportFormat::resolve($format)) {
+            TabularExportFormat::Xlsx => $this->xlsxWriter->download(
+                $filenameBase.'.xlsx',
+                $sheetTitle,
+                $headings,
+                $query,
+                $rowMapper,
+            ),
+            TabularExportFormat::Csv => $this->csvWriter->stream(
+                $filenameBase.'.csv',
+                $headings,
+                $query,
+                $rowMapper,
+            ),
+        };
     }
 
     /**

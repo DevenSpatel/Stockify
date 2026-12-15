@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\NormalizesRequestInputs;
 use App\Models\StockTransaction;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,6 +11,8 @@ use Illuminate\Validation\Validator;
 
 abstract class StoreStockMovementRequest extends FormRequest
 {
+    use NormalizesRequestInputs;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -108,25 +111,5 @@ abstract class StoreStockMovementRequest extends FormRequest
             'corrected_transaction_id.integer' => 'The referenced transaction is invalid.',
             'corrected_transaction_id.exists' => 'The referenced transaction does not exist.',
         ];
-    }
-
-    /**
-     * Trim string input values and optionally convert empty strings to null.
-     */
-    protected function trimInput(string $key, bool $emptyToNull = false): mixed
-    {
-        $value = $this->input($key);
-
-        if (! is_string($value)) {
-            return $value;
-        }
-
-        $trimmed = trim($value);
-
-        if ($emptyToNull && $trimmed === '') {
-            return null;
-        }
-
-        return $trimmed;
     }
 }

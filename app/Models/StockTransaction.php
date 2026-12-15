@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\StockTransactionType;
-use App\Support\SqlLike;
 use Carbon\CarbonImmutable;
 use Database\Factories\StockTransactionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -83,15 +82,8 @@ class StockTransaction extends Model
             return $query;
         }
 
-        $like = SqlLike::contains($search);
-        $escape = SqlLike::ESCAPE_CHAR;
-
-        return $query->whereHas('product', function (Builder $productQuery) use ($like, $escape): void {
-            $productQuery->withTrashed()
-                ->where(function (Builder $builder) use ($productQuery, $like, $escape): void {
-                    $builder->whereRaw($productQuery->qualifyColumn('name')." LIKE ? ESCAPE '{$escape}'", [$like])
-                        ->orWhereRaw($productQuery->qualifyColumn('sku')." LIKE ? ESCAPE '{$escape}'", [$like]);
-                });
+        return $query->whereHas('product', function (Builder $productQuery) use ($search): void {
+            $productQuery->withTrashed()->search($search);
         });
     }
 

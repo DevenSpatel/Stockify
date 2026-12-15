@@ -96,9 +96,6 @@
                     </thead>
                     <tbody class="divide-y divide-line bg-surface">
                         @foreach ($products as $product)
-                            @php
-                                $purchaseValue = (float) $product->quantity * (float) $product->purchase_price;
-                            @endphp
                             <tr class="transition-colors duration-150 hover:bg-surface-subtle/70">
                                 <td class="px-5 py-3.5 font-medium text-ink">
                                     <a href="{{ route('products.show', $product) }}" class="hover:text-accent hover:underline">
@@ -124,7 +121,7 @@
                                     {{ \App\Support\Currency::format($product->selling_price) }}
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-right font-mono text-xs font-medium text-ink">
-                                    {{ \App\Support\Currency::format($purchaseValue) }}
+                                    {{ \App\Support\Currency::format($product->purchaseValue()) }}
                                 </td>
                             </tr>
                         @endforeach

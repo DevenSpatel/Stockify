@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\NormalizesRequestInputs;
 use App\Models\Supplier;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -11,6 +12,8 @@ use Illuminate\Validation\Validator;
 
 class StoreSupplierRequest extends FormRequest
 {
+    use NormalizesRequestInputs;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -24,32 +27,14 @@ class StoreSupplierRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        $normalizeNullable = function (string $key, bool $lowercase = false): mixed {
-            $value = $this->input($key);
-
-            if (! is_string($value)) {
-                return $value;
-            }
-
-            $trimmed = trim($value);
-
-            if ($trimmed === '') {
-                return null;
-            }
-
-            return $lowercase ? mb_strtolower($trimmed) : $trimmed;
-        };
-
-        $name = $this->input('name');
-
         $this->merge([
-            'name' => is_string($name) ? trim($name) : $name,
-            'company_name' => $normalizeNullable('company_name'),
-            'contact_person' => $normalizeNullable('contact_person'),
-            'email' => $normalizeNullable('email', true),
-            'phone' => $normalizeNullable('phone'),
-            'address' => $normalizeNullable('address'),
-            'notes' => $normalizeNullable('notes'),
+            'name' => $this->trimInput('name'),
+            'company_name' => $this->trimInput('company_name', emptyToNull: true),
+            'contact_person' => $this->trimInput('contact_person', emptyToNull: true),
+            'email' => $this->trimInput('email', emptyToNull: true, lowercase: true),
+            'phone' => $this->trimInput('phone', emptyToNull: true),
+            'address' => $this->trimInput('address', emptyToNull: true),
+            'notes' => $this->trimInput('notes', emptyToNull: true),
         ]);
     }
 
@@ -101,46 +86,27 @@ class StoreSupplierRequest extends FormRequest
     {
         $validator->after(function (Validator $validator): void {
             $supplier = $this->route('supplier');
+            $ignoreId = $supplier instanceof Supplier ? $supplier->id : null;
 
             if (! $validator->errors()->has('name')) {
                 $name = $this->input('name');
                 $companyName = $this->input('company_name');
+                $normalizedCompanyName = is_string($companyName) && $companyName !== '' ? $companyName : null;
 
-                if (is_string($name) && $name !== '') {
-                    $duplicateRecord = Supplier::withTrashed()
-                        ->when($supplier instanceof Supplier, fn ($query) => $query->whereKeyNot($supplier->id))
-                        ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
-                        ->when(
-                            is_string($companyName) && $companyName !== '',
-                            fn ($query) => $query->whereRaw('LOWER(company_name) = ?', [mb_strtolower($companyName)]),
-                            fn ($query) => $query->where(function ($subQuery): void {
-                                $subQuery->whereNull('company_name')->orWhere('company_name', '');
-                            })
-                        )
-                        ->exists();
+                if (is_string($name) && $name !== '' && Supplier::nameAndCompanyExists($name, $normalizedCompanyName, $ignoreId)) {
+                    $message = $normalizedCompanyName !== null
+                        ? 'A supplier with this name and company name already exists.'
+                        : 'A supplier with this name already exists.';
 
-                    if ($duplicateRecord) {
-                        $message = is_string($companyName) && $companyName !== ''
-                            ? 'A supplier with this name and company name already exists.'
-                            : 'A supplier with this name already exists.';
-
-                        $validator->errors()->add('name', $message);
-                    }
+                    $validator->errors()->add('name', $message);
                 }
             }
 
             if (! $validator->errors()->has('email')) {
                 $email = $this->input('email');
 
-                if (is_string($email) && $email !== '') {
-                    $duplicateEmail = Supplier::withTrashed()
-                        ->when($supplier instanceof Supplier, fn ($query) => $query->whereKeyNot($supplier->id))
-                        ->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])
-                        ->exists();
-
-                    if ($duplicateEmail) {
-                        $validator->errors()->add('email', 'A supplier with this email address already exists.');
-                    }
+                if (is_string($email) && Supplier::emailExists($email, $ignoreId)) {
+                    $validator->errors()->add('email', 'A supplier with this email address already exists.');
                 }
             }
         });

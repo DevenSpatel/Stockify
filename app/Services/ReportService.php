@@ -7,7 +7,6 @@ use App\Models\Product;
 use App\Models\StockTransaction;
 use App\Models\Supplier;
 use App\StockTransactionType;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -90,13 +89,7 @@ class ReportService
         $baseQuery = Product::query();
         $this->applyProductFilters($baseQuery, $filters);
 
-        $summaryRow = (clone $baseQuery)
-            ->toBase()
-            ->selectRaw('COUNT(*) as total_skus')
-            ->selectRaw('COALESCE(SUM(quantity), 0) as total_units')
-            ->selectRaw('COALESCE(SUM(quantity * purchase_price), 0) as total_purchase_value')
-            ->selectRaw('COALESCE(SUM(quantity * selling_price), 0) as total_selling_value')
-            ->first();
+        $catalogSummary = Product::catalogSummary($baseQuery);
 
         $products = (clone $baseQuery)
             ->with(['category:id,name', 'supplier:id,name,deleted_at'])
@@ -107,10 +100,10 @@ class ReportService
         return [
             'products' => $products,
             'summary' => [
-                'total_skus' => (int) ($summaryRow->total_skus ?? 0),
-                'total_units' => (int) ($summaryRow->total_units ?? 0),
-                'total_purchase_value' => round((float) ($summaryRow->total_purchase_value ?? 0), 2),
-                'total_selling_value' => round((float) ($summaryRow->total_selling_value ?? 0), 2),
+                'total_skus' => $catalogSummary['total_products'],
+                'total_units' => $catalogSummary['total_units'],
+                'total_purchase_value' => $catalogSummary['total_purchase_value'],
+                'total_selling_value' => $catalogSummary['total_selling_value'],
             ],
         ];
     }
@@ -129,35 +122,12 @@ class ReportService
      */
     public function getStockInReport(array $filters, int $perPage = 15): array
     {
-        $filters['type'] = StockTransactionType::StockIn->value;
-
-        $baseQuery = StockTransaction::query();
-        $this->applyTransactionFilters($baseQuery, $filters);
-
-        $summaryRow = (clone $baseQuery)
-            ->toBase()
-            ->selectRaw('COUNT(*) as total_transactions')
-            ->selectRaw('COALESCE(SUM(quantity), 0) as total_quantity')
-            ->first();
-
-        $transactions = (clone $baseQuery)
-            ->with([
-                'product:id,name,sku,category_id,supplier_id,deleted_at',
-                'product.category:id,name',
-                'supplier:id,name,deleted_at',
-            ])
-            ->orderByDesc('transaction_date')
-            ->orderByDesc('id')
-            ->paginate($perPage)
-            ->withQueryString();
-
-        return [
-            'transactions' => $transactions,
-            'summary' => [
-                'total_transactions' => (int) ($summaryRow->total_transactions ?? 0),
-                'total_quantity' => (int) ($summaryRow->total_quantity ?? 0),
-            ],
-        ];
+        return $this->getDirectionalStockReport(
+            type: StockTransactionType::StockIn,
+            filters: $filters,
+            perPage: $perPage,
+            withRelations: ['supplier:id,name,deleted_at'],
+        );
     }
 
     /**
@@ -174,7 +144,33 @@ class ReportService
      */
     public function getStockOutReport(array $filters, int $perPage = 15): array
     {
-        $filters['type'] = StockTransactionType::StockOut->value;
+        return $this->getDirectionalStockReport(
+            type: StockTransactionType::StockOut,
+            filters: $filters,
+            perPage: $perPage,
+        );
+    }
+
+    /**
+     * Build a Stock In or Stock Out report dataset with summary totals.
+     *
+     * @param  array<string, mixed>  $filters
+     * @param  list<string>  $withRelations
+     * @return array{
+     *     transactions: LengthAwarePaginator,
+     *     summary: array{
+     *         total_transactions: int,
+     *         total_quantity: int,
+     *     },
+     * }
+     */
+    private function getDirectionalStockReport(
+        StockTransactionType $type,
+        array $filters,
+        int $perPage,
+        array $withRelations = [],
+    ): array {
+        $filters['type'] = $type->value;
 
         $baseQuery = StockTransaction::query();
         $this->applyTransactionFilters($baseQuery, $filters);
@@ -185,11 +181,13 @@ class ReportService
             ->selectRaw('COALESCE(SUM(quantity), 0) as total_quantity')
             ->first();
 
+        $relations = array_merge([
+            'product:id,name,sku,category_id,supplier_id,deleted_at',
+            'product.category:id,name',
+        ], $withRelations);
+
         $transactions = (clone $baseQuery)
-            ->with([
-                'product:id,name,sku,category_id,supplier_id,deleted_at',
-                'product.category:id,name',
-            ])
+            ->with($relations)
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             ->paginate($perPage)
@@ -283,12 +281,7 @@ class ReportService
             $baseQuery->atOrBelowThreshold();
         }
 
-        $summaryRow = (clone $baseQuery)
-            ->toBase()
-            ->selectRaw('COUNT(*) as total_alerting')
-            ->selectRaw('COALESCE(SUM(CASE WHEN quantity > 0 AND quantity <= low_stock_threshold THEN 1 ELSE 0 END), 0) as low_stock_count')
-            ->selectRaw('COALESCE(SUM(CASE WHEN quantity = 0 THEN 1 ELSE 0 END), 0) as out_of_stock_count')
-            ->first();
+        $catalogSummary = Product::catalogSummary($baseQuery);
 
         $products = (clone $baseQuery)
             ->with(['category:id,name', 'supplier:id,name,deleted_at'])
@@ -300,9 +293,9 @@ class ReportService
         return [
             'products' => $products,
             'summary' => [
-                'total_alerting' => (int) ($summaryRow->total_alerting ?? 0),
-                'low_stock_count' => (int) ($summaryRow->low_stock_count ?? 0),
-                'out_of_stock_count' => (int) ($summaryRow->out_of_stock_count ?? 0),
+                'total_alerting' => $catalogSummary['total_products'],
+                'low_stock_count' => $catalogSummary['low_stock_count'],
+                'out_of_stock_count' => $catalogSummary['out_of_stock_count'],
             ],
         ];
     }
@@ -358,7 +351,7 @@ class ReportService
 
         $products = $data['query']
             ->with(['category:id,name', 'supplier:id,name,deleted_at'])
-            ->orderByDesc(DB::raw('quantity * purchase_price'))
+            ->orderByPurchaseValueDesc()
             ->orderBy('name')
             ->paginate($perPage)
             ->withQueryString();
@@ -393,22 +386,14 @@ class ReportService
         $this->applyProductFilters($baseQuery, $filters);
 
         if (($filters['stock_status'] ?? null) === 'in_stock') {
-            $baseQuery->where('quantity', '>', 0);
+            $baseQuery->inStock();
         } elseif (($filters['stock_status'] ?? null) === 'out_of_stock') {
             $baseQuery->outOfStock();
         } elseif (($filters['stock_status'] ?? null) === 'low_stock') {
             $baseQuery->lowStock();
         }
 
-        $summaryRow = (clone $baseQuery)
-            ->toBase()
-            ->selectRaw('COUNT(*) as total_skus')
-            ->selectRaw('COALESCE(SUM(CASE WHEN quantity > 0 THEN 1 ELSE 0 END), 0) as in_stock_skus')
-            ->selectRaw('COALESCE(SUM(CASE WHEN quantity = 0 THEN 1 ELSE 0 END), 0) as zero_stock_skus')
-            ->selectRaw('COALESCE(SUM(quantity), 0) as total_units')
-            ->selectRaw('COALESCE(SUM(quantity * purchase_price), 0) as total_purchase_value')
-            ->selectRaw('COALESCE(SUM(quantity * selling_price), 0) as total_selling_value')
-            ->first();
+        $catalogSummary = Product::catalogSummary($baseQuery);
 
         $categoryBreakdown = (clone $baseQuery)
             ->toBase()
@@ -438,12 +423,12 @@ class ReportService
             'query' => $baseQuery,
             'category_breakdown' => $categoryBreakdown,
             'summary' => [
-                'total_skus' => (int) ($summaryRow->total_skus ?? 0),
-                'in_stock_skus' => (int) ($summaryRow->in_stock_skus ?? 0),
-                'zero_stock_skus' => (int) ($summaryRow->zero_stock_skus ?? 0),
-                'total_units' => (int) ($summaryRow->total_units ?? 0),
-                'total_purchase_value' => round((float) ($summaryRow->total_purchase_value ?? 0), 2),
-                'total_selling_value' => round((float) ($summaryRow->total_selling_value ?? 0), 2),
+                'total_skus' => $catalogSummary['total_products'],
+                'in_stock_skus' => $catalogSummary['in_stock_skus'],
+                'zero_stock_skus' => $catalogSummary['out_of_stock_count'],
+                'total_units' => $catalogSummary['total_units'],
+                'total_purchase_value' => $catalogSummary['total_purchase_value'],
+                'total_selling_value' => $catalogSummary['total_selling_value'],
             ],
         ];
     }
@@ -474,11 +459,13 @@ class ReportService
      */
     private function applyTransactionFilters(Builder $query, array $filters): void
     {
-        $timezone = (string) config('app.timezone', 'UTC');
+        $dateFrom = isset($filters['date_from']) && is_string($filters['date_from']) ? $filters['date_from'] : null;
+        $dateTo = isset($filters['date_to']) && is_string($filters['date_to']) ? $filters['date_to'] : null;
 
         $query
             ->searchProduct($filters['search'] ?? null)
             ->filterType($filters['type'] ?? null)
+            ->filterDateRange($dateFrom, $dateTo)
             ->when(
                 isset($filters['product_id']) && $filters['product_id'] !== null,
                 fn (Builder $builder) => $builder->where('stock_transactions.product_id', (int) $filters['product_id'])
@@ -507,15 +494,5 @@ class ReportService
                     });
                 }
             );
-
-        if (isset($filters['date_from']) && is_string($filters['date_from']) && $filters['date_from'] !== '') {
-            $start = CarbonImmutable::parse($filters['date_from'], $timezone)->startOfDay();
-            $query->where('stock_transactions.transaction_date', '>=', $start);
-        }
-
-        if (isset($filters['date_to']) && is_string($filters['date_to']) && $filters['date_to'] !== '') {
-            $end = CarbonImmutable::parse($filters['date_to'], $timezone)->endOfDay();
-            $query->where('stock_transactions.transaction_date', '<=', $end);
-        }
     }
 }

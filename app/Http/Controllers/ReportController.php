@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ReportFilterRequest;
+use App\Services\Exports\TabularExportFormat;
 use App\Services\ReportExportService;
 use App\Services\ReportService;
 use App\StockTransactionType;
@@ -157,7 +158,7 @@ class ReportController extends Controller
     {
         return $this->exportService->exportInventory(
             $request->filters(),
-            $this->resolveExportFormat($request)
+            TabularExportFormat::fromRequest($request)
         );
     }
 
@@ -168,7 +169,7 @@ class ReportController extends Controller
     {
         return $this->exportService->exportStockIn(
             $request->filters(),
-            $this->resolveExportFormat($request)
+            TabularExportFormat::fromRequest($request)
         );
     }
 
@@ -179,7 +180,7 @@ class ReportController extends Controller
     {
         return $this->exportService->exportStockOut(
             $request->filters(),
-            $this->resolveExportFormat($request)
+            TabularExportFormat::fromRequest($request)
         );
     }
 
@@ -189,17 +190,6 @@ class ReportController extends Controller
     public function exportValuation(ReportFilterRequest $request): Response
     {
         return $this->exportService->exportValuationPdf($request->filters());
-    }
-
-    /**
-     * Resolve and validate the requested tabular export format.
-     */
-    private function resolveExportFormat(ReportFilterRequest $request): string
-    {
-        $format = strtolower(trim((string) $request->query('format', 'csv')));
-        abort_unless(in_array($format, ['csv', 'xlsx'], true), 404);
-
-        return $format;
     }
 
     /**

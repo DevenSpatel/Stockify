@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\NormalizesRequestInputs;
 use App\Models\Product;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,6 +11,8 @@ use Illuminate\Validation\Validator;
 
 class StoreProductRequest extends FormRequest
 {
+    use NormalizesRequestInputs;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -23,32 +26,16 @@ class StoreProductRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        $trimString = function (string $key, bool $emptyToNull = false): mixed {
-            $value = $this->input($key);
-
-            if (! is_string($value)) {
-                return $value;
-            }
-
-            $trimmed = trim($value);
-
-            if ($emptyToNull && $trimmed === '') {
-                return null;
-            }
-
-            return $trimmed;
-        };
-
         $payload = [
-            'name' => $trimString('name'),
-            'sku' => $trimString('sku'),
-            'description' => $trimString('description', true),
-            'purchase_price' => $trimString('purchase_price'),
-            'selling_price' => $trimString('selling_price'),
+            'name' => $this->trimInput('name'),
+            'sku' => $this->trimInput('sku'),
+            'description' => $this->trimInput('description', emptyToNull: true),
+            'purchase_price' => $this->trimInput('purchase_price'),
+            'selling_price' => $this->trimInput('selling_price'),
         ];
 
         if ($this->has('low_stock_threshold')) {
-            $payload['low_stock_threshold'] = $trimString('low_stock_threshold', true);
+            $payload['low_stock_threshold'] = $this->trimInput('low_stock_threshold', emptyToNull: true);
         }
 
         $this->merge($payload);
@@ -98,12 +85,7 @@ class StoreProductRequest extends FormRequest
 
             $product = $this->route('product');
 
-            $duplicateExists = Product::withTrashed()
-                ->when($product instanceof Product, fn ($query) => $query->whereKeyNot($product->id))
-                ->whereRaw('LOWER(sku) = ?', [mb_strtolower($sku)])
-                ->exists();
-
-            if ($duplicateExists) {
+            if (Product::skuExists($sku, $product instanceof Product ? $product->id : null)) {
                 $validator->errors()->add('sku', 'A product with this SKU already exists.');
             }
         });

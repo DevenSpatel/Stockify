@@ -238,10 +238,6 @@
                 </thead>
                 <tbody>
                     @foreach ($products as $product)
-                        @php
-                            $purchaseValue = (float) $product->quantity * (float) $product->purchase_price;
-                            $sellingValue = (float) $product->quantity * (float) $product->selling_price;
-                        @endphp
                         <tr>
                             <td class="bold">{{ $product->name }}</td>
                             <td class="mono muted">{{ $product->sku }}</td>
@@ -250,8 +246,8 @@
                             <td class="num mono">{{ number_format($product->quantity) }}</td>
                             <td class="num mono">{{ \App\Support\Currency::format($product->purchase_price) }}</td>
                             <td class="num mono">{{ \App\Support\Currency::format($product->selling_price) }}</td>
-                            <td class="num mono bold">{{ \App\Support\Currency::format($purchaseValue) }}</td>
-                            <td class="num mono bold">{{ \App\Support\Currency::format($sellingValue) }}</td>
+                            <td class="num mono bold">{{ \App\Support\Currency::format($product->purchaseValue()) }}</td>
+                            <td class="num mono bold">{{ \App\Support\Currency::format($product->sellingValue()) }}</td>
                         </tr>
                     @endforeach
                 </tbody>

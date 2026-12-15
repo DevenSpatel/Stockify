@@ -210,12 +210,7 @@ class ProductController extends Controller
                 ->with('status', "Product \"{$product->name}\" is already active.");
         }
 
-        $duplicateSkuExists = Product::withTrashed()
-            ->whereKeyNot($product->id)
-            ->whereRaw('LOWER(sku) = ?', [mb_strtolower($product->sku)])
-            ->exists();
-
-        if ($duplicateSkuExists) {
+        if (Product::skuExists($product->sku, $product->id)) {
             return redirect()
                 ->route('products.index')
                 ->with(

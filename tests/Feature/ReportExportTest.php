@@ -314,3 +314,18 @@ test('export handles larger datasets cleanly via streaming cursor', function () 
     $lines = array_filter(explode("\n", trim($csvResponse->streamedContent())));
     expect(count($lines))->toBe(121);
 });
+
+test('tabular export endpoints return 404 for unsupported formats', function () {
+    $admin = User::factory()->admin()->create();
+
+    $routes = [
+        route('reports.inventory.export', ['format' => 'pdf']),
+        route('reports.stock-in.export', ['format' => 'json']),
+        route('reports.stock-out.export', ['format' => 'xml']),
+        route('stock-transactions.export', ['format' => 'invalid']),
+    ];
+
+    foreach ($routes as $url) {
+        $this->actingAs($admin)->get($url)->assertNotFound();
+    }
+});

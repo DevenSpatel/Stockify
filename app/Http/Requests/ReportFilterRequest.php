@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\NormalizesRequestInputs;
 use App\Http\Requests\Concerns\ValidatesDateRange;
 use App\StockTransactionType;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -11,6 +12,7 @@ use Illuminate\Validation\Validator;
 
 class ReportFilterRequest extends FormRequest
 {
+    use NormalizesRequestInputs;
     use ValidatesDateRange;
 
     /**
@@ -26,7 +28,7 @@ class ReportFilterRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        $keys = [
+        $this->normalizeQueryInputs([
             'search',
             'product_id',
             'category_id',
@@ -35,30 +37,7 @@ class ReportFilterRequest extends FormRequest
             'date_from',
             'date_to',
             'stock_status',
-        ];
-
-        $payload = [];
-
-        foreach ($keys as $key) {
-            if (! $this->query->has($key)) {
-                continue;
-            }
-
-            $value = $this->query($key);
-
-            if (! is_string($value)) {
-                $payload[$key] = $value;
-
-                continue;
-            }
-
-            $trimmed = trim($value);
-            $payload[$key] = $trimmed === '' ? null : $trimmed;
-        }
-
-        if ($payload !== []) {
-            $this->merge($payload);
-        }
+        ]);
     }
 
     /**

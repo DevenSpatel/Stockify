@@ -18,6 +18,43 @@ class Supplier extends Model
     use HasFactory, SoftDeletes;
 
     /**
+     * Determine whether a supplier with the same name and optional company name already exists.
+     */
+    public static function nameAndCompanyExists(string $name, ?string $companyName = null, ?int $ignoreId = null): bool
+    {
+        if (blank($name)) {
+            return false;
+        }
+
+        return static::withTrashed()
+            ->when($ignoreId !== null, fn (Builder $query) => $query->whereKeyNot($ignoreId))
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+            ->when(
+                filled($companyName),
+                fn (Builder $query) => $query->whereRaw('LOWER(company_name) = ?', [mb_strtolower((string) $companyName)]),
+                fn (Builder $query) => $query->where(function (Builder $subQuery): void {
+                    $subQuery->whereNull('company_name')->orWhere('company_name', '');
+                })
+            )
+            ->exists();
+    }
+
+    /**
+     * Determine whether a supplier with the given email address already exists.
+     */
+    public static function emailExists(?string $email, ?int $ignoreId = null): bool
+    {
+        if (! is_string($email) || trim($email) === '') {
+            return false;
+        }
+
+        return static::withTrashed()
+            ->when($ignoreId !== null, fn (Builder $query) => $query->whereKeyNot($ignoreId))
+            ->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($email))])
+            ->exists();
+    }
+
+    /**
      * Scope suppliers matching a search term across name, company, email, or phone.
      *
      * @param  Builder<self>  $query

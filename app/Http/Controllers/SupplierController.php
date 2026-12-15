@@ -133,12 +133,7 @@ class SupplierController extends Controller
                 ->with('status', "Supplier \"{$supplier->name}\" is already active.");
         }
 
-        $duplicateEmail = filled($supplier->email) && Supplier::withTrashed()
-            ->whereKeyNot($supplier->id)
-            ->whereRaw('LOWER(email) = ?', [mb_strtolower((string) $supplier->email)])
-            ->exists();
-
-        if ($duplicateEmail) {
+        if (Supplier::emailExists($supplier->email, $supplier->id)) {
             return redirect()
                 ->route('suppliers.index')
                 ->with(
@@ -147,19 +142,7 @@ class SupplierController extends Controller
                 );
         }
 
-        $duplicateRecord = Supplier::withTrashed()
-            ->whereKeyNot($supplier->id)
-            ->whereRaw('LOWER(name) = ?', [mb_strtolower($supplier->name)])
-            ->when(
-                filled($supplier->company_name),
-                fn ($query) => $query->whereRaw('LOWER(company_name) = ?', [mb_strtolower((string) $supplier->company_name)]),
-                fn ($query) => $query->where(function ($subQuery): void {
-                    $subQuery->whereNull('company_name')->orWhere('company_name', '');
-                })
-            )
-            ->exists();
-
-        if ($duplicateRecord) {
+        if (Supplier::nameAndCompanyExists($supplier->name, $supplier->company_name, $supplier->id)) {
             return redirect()
                 ->route('suppliers.index')
                 ->with(

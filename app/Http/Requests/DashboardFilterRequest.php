@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\NormalizesRequestInputs;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,6 +11,8 @@ use Throwable;
 
 class DashboardFilterRequest extends FormRequest
 {
+    use NormalizesRequestInputs;
+
     public const DEFAULT_DAYS = 14;
 
     public const MAX_DAYS = 366;
@@ -27,31 +30,10 @@ class DashboardFilterRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        $normalize = function (string $key): ?string {
-            $value = $this->query($key);
-
-            if (! is_string($value)) {
-                return null;
-            }
-
-            $trimmed = trim($value);
-
-            return $trimmed === '' ? null : $trimmed;
-        };
-
-        $payload = [];
-
-        if ($this->query->has('date_from')) {
-            $payload['date_from'] = $normalize('date_from');
-        }
-
-        if ($this->query->has('date_to')) {
-            $payload['date_to'] = $normalize('date_to');
-        }
-
-        if ($payload !== []) {
-            $this->merge($payload);
-        }
+        $this->normalizeQueryInputs([
+            'date_from',
+            'date_to',
+        ]);
     }
 
     /**

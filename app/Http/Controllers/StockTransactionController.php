@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StockTransactionFilterRequest;
 use App\Models\StockTransaction;
+use App\Services\Exports\TabularExportFormat;
 use App\Services\ReportExportService;
 use App\StockTransactionType;
 use Illuminate\View\View;
@@ -50,10 +51,10 @@ class StockTransactionController extends Controller
      */
     public function export(StockTransactionFilterRequest $request): StreamedResponse|BinaryFileResponse
     {
-        $format = strtolower(trim((string) $request->query('format', 'csv')));
-        abort_unless(in_array($format, ['csv', 'xlsx'], true), 404);
-
-        return $this->exportService->exportTransactionHistory($request->filters(), $format);
+        return $this->exportService->exportTransactionHistory(
+            $request->filters(),
+            TabularExportFormat::fromRequest($request)
+        );
     }
 
     /**
