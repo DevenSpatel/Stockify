@@ -21,6 +21,7 @@ Stockify is designed for reliable day-to-day warehouse and stockroom operations 
 | --- | --- |
 | **Backend Framework** | Laravel `^13.17` (PHP `^8.3`, verified on PHP 8.5) |
 | **Database** | MySQL (InnoDB with foreign keys & composite indexes; `stockify` local / `stockify_test` testing) |
+| **Queue & Monitoring** | Redis + Laravel Horizon (`^5.52`, `/horizon` dashboard; `database` queue driver also supported) |
 | **Templating & UI** | Laravel Blade + Custom Blade Components + Vanilla JavaScript |
 | **Styling & Build** | Tailwind CSS v4 (`@tailwindcss/vite`) + Vite `^8.0` |
 | **Excel Exports** | `openspout/openspout` (`^5.15`, streaming `.xlsx` writer) |
@@ -258,6 +259,8 @@ erDiagram
 ### Prerequisites
 
 - PHP `>= 8.3` with extensions: `pdo_mysql`, `mbstring`, `openssl`, `zip`, `xml`, `xmlreader`, `xmlwriter`, `dom`, `gd`/`fileinfo`
+- Redis server + PHP Redis driver (`phpredis` extension or `predis/predis`) for `QUEUE_CONNECTION=redis` and Laravel Horizon
+- Linux/macOS PHP (`ext-pcntl`, `ext-posix`) or WSL2/Docker on Windows to run `php artisan horizon`
 - Composer `>= 2.x`
 - Node.js `>= 20.x` & npm
 - Local MySQL server (e.g., MySQL 8.x / MariaDB via XAMPP, Laragon, Herd, or standalone MySQL)
@@ -265,8 +268,10 @@ erDiagram
 ### Setup Steps
 
 ```bash
-# 1. Install PHP dependencies
+# 1. Install PHP dependencies (on native Windows PHP, ignore POSIX-only extensions required by Horizon)
 composer install
+# On native Windows PHP without ext-pcntl / ext-posix:
+composer install --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
 
 # 2. Install frontend dependencies and build assets
 npm install
@@ -303,6 +308,13 @@ ADMIN_PASSWORD=your-strong-password
 SESSION_DRIVER=database
 SESSION_LIFETIME=120
 CACHE_STORE=database
+QUEUE_CONNECTION=redis
+REDIS_QUEUE_RETRY_AFTER=150
+
+REDIS_CLIENT=phpredis
+REDIS_HOST=127.0.0.1
+REDIS_PASSWORD=null
+REDIS_PORT=6379
 ```
 
 Ensure both local databases exist in MySQL:
@@ -413,3 +425,131 @@ CSV and Excel exports stream rows directly from a joined base query via `cursor(
 - **Single Currency & No Multi-Warehouse Tracking**: Prices and valuations are formatted as numeric decimals (`0.00`) without multi-currency conversion or per-warehouse stock location splitting.
 - **Estimated Valuation Method**: Inventory valuation multiplies current on-hand quantity by each product's current catalog `purchase_price` and `selling_price` rather than FIFO/LIFO historical cost layers.
 - **Local Development Only**: The application is configured strictly for local execution (`APP_ENV=local`) without production TLS termination, queue worker daemons, or cloud deployment configuration.
+
+---
+
+## 15. Queue Worker, Laravel Horizon & Supervisor Configuration
+
+Stockify uses Redis (`QUEUE_CONNECTION=redis` in `.env`) and **Laravel Horizon** (`config/horizon.php`) to process asynchronous Inventory Valuation PDF exports via `App\Jobs\GenerateValuationPdfExportJob` (`$tries = 3`, `$maxExceptions = 3`, `$timeout = 120`, `$failOnTimeout = true`, `backoff()` `[10, 30, 60]`, `afterCommit()`, on the `default` queue) while keeping MySQL as the primary application database (`valuation_exports` table) and private local disk storage (`storage/app/private/exports/valuation/`).
+
+The `database` queue connection (`jobs`, `job_batches`, `failed_jobs`) remains configured in `config/queue.php` as a fallback if you set `QUEUE_CONNECTION=database`.
+
+> [!NOTE]
+> Because `GenerateValuationPdfExportJob` allows up to `120` seconds per job (`$timeout = 120` and Horizon supervisor `timeout => 120`), `config/queue.php` sets `REDIS_QUEUE_RETRY_AFTER` default to `150` seconds (and `.env` / `.env.example` include `REDIS_QUEUE_RETRY_AFTER=150`) so Redis does not prematurely release a still-running PDF export back onto the queue.
+
+### Horizon Configuration (`config/horizon.php`) & Dashboard Access
+
+- **Dashboard URL**: `/horizon` (restricted by both `['web', 'auth', 'admin']` middleware and `App\Providers\HorizonServiceProvider` `viewHorizon` gate / `Horizon::auth()` across all environments, including `local`, so only authenticated users with `is_admin = true` can access it).
+- **`defaults.supervisor-1`**: Uses the `redis` connection on the `default` queue with `memory => 256` MB (suited for DomPDF), `tries => 3`, `timeout => 120`, and `balance => 'auto'`.
+- **`environments.local`**: `minProcesses => 1`, `maxProcesses => 2`, `memory => 256`, `tries => 3`, `timeout => 120`.
+- **`environments.production`**: `minProcesses => 1`, `maxProcesses => 5`, `balanceMaxShift => 1`, `balanceCooldown => 3`, `memory => 256`, `tries => 3`, `timeout => 120`.
+- **Metrics Snapshots**: `routes/console.php` schedules `horizon:snapshot` every 5 minutes for the Horizon Metrics dashboard.
+
+### Windows Local Development Setup (Redis & Horizon)
+
+Laravel Horizon requires the `ext-pcntl` and `ext-posix` PHP extensions, which are **not available in native Windows PHP**, and Redis requires either the `phpredis` PHP extension or `predis/predis` plus a running Redis server.
+
+1. **Install Composer dependencies on Windows**:
+   ```powershell
+   composer install --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
+   ```
+2. **Start a Redis server** (choose one option):
+   - **WSL2 (Recommended)**: Install Ubuntu in WSL2, then install and start Redis + Linux PHP (`php-cli`, `php-mysql`, `php-redis`, `php-dom`, `php-mbstring`, `php-xml`, `php-zip`, `php-bcmath`, `php-intl`):
+     ```bash
+     sudo apt update && sudo apt install -y redis-server
+     sudo service redis-server start
+     redis-cli ping   # Should return PONG
+     ```
+   - **Docker Desktop**:
+     ```powershell
+     docker run -d --name stockify-redis -p 127.0.0.1:6379:6379 redis:7-alpine
+     ```
+   - **Native Windows Redis-compatible server**: Install Memurai (`127.0.0.1:6379`).
+3. **Ensure a PHP Redis client is available**:
+   - In **WSL2/Linux/Docker**, install `php-redis` (`REDIS_CLIENT=phpredis`) and run `php artisan horizon` directly inside WSL2/Linux against the project directory (pointing `DB_HOST` to your MySQL host if needed).
+   - On **native Windows PHP**, either enable the `php_redis.dll` extension matching your PHP 8.5 build (`REDIS_CLIENT=phpredis`), or install `predis/predis` (`composer require predis/predis --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix`) and set `REDIS_CLIENT=predis` in `.env`. Note that on native Windows PHP you can dispatch jobs to Redis and view `/horizon`, while running the Horizon master process (`php artisan horizon`) requires WSL2 or Linux; for quick single-process queue testing on native Windows without Horizon's process manager, `php artisan queue:work redis --tries=3 --timeout=120` works directly, or temporarily set `QUEUE_CONNECTION=database` to use the MySQL `jobs` table.
+
+### Managing Horizon with Supervisor (Linux Production)
+
+When running Horizon in production, **Supervisor should manage the single `php artisan horizon` master process instead of a separate `php artisan queue:work` process**, because Horizon itself spawns, monitors, and auto-scales all child queue worker processes according to `config/horizon.php`. Running both `stockify-horizon` and `stockify-worker` simultaneously against the same Redis queue is unnecessary and can cause duplicate/unmanaged workers.
+
+- Horizon Supervisor template: [`stockify-horizon.conf`](stockify-horizon.conf) (recommended when `QUEUE_CONNECTION=redis`).
+- Legacy database-queue Supervisor template: [`stockify-worker.conf`](stockify-worker.conf) (preserved for environments explicitly using `QUEUE_CONNECTION=database`).
+
+### `stockify-horizon.conf` Options Explained
+
+| Option | Value | Purpose |
+| --- | --- | --- |
+| `[program:stockify-horizon]` | Program section | Registers the Supervisor program named `stockify-horizon`. |
+| `process_name` | `%(program_name)s` | Runs a single Horizon master supervisor process (Horizon manages child workers internally). |
+| `directory` | `<PROJECT_DIR>` | Sets the working directory to the Stockify application root. |
+| `command` | `php artisan horizon` | Launches the Laravel Horizon master supervisor and worker pools configured in `config/horizon.php`. |
+| `user` | `<LINUX_USER>` | Runs Horizon as the non-root OS user that owns the Stockify directory and `storage/`. |
+| `autostart` / `autorestart` | `true` | Starts Horizon on boot and restarts it cleanly after `horizon:terminate` or unexpected exit. |
+| `redirect_stderr` | `true` | Captures stderr and stdout together in `horizon.log`. |
+| `stdout_logfile` | `<PROJECT_DIR>/storage/logs/horizon.log` | Stores rotated Horizon process logs inside `storage/logs/`. |
+| `stopwaitsecs` | `3600` | Gives Horizon enough time to let in-flight jobs finish before Supervisor sends `SIGKILL`. |
+
+### Installing Supervisor on a Linux Server
+
+On **Ubuntu / Debian**:
+
+```bash
+sudo apt update
+sudo apt install -y supervisor
+sudo systemctl enable --now supervisor
+```
+
+On **RHEL / Rocky / AlmaLinux** (with EPEL enabled):
+
+```bash
+sudo dnf install -y epel-release
+sudo dnf install -y supervisor
+sudo systemctl enable --now supervisord
+```
+
+### Registering and Starting Horizon via Supervisor
+
+1. Copy [`stockify-horizon.conf`](stockify-horizon.conf) to Supervisor's configuration directory (on Ubuntu/Debian `/etc/supervisor/conf.d/stockify-horizon.conf`; on RHEL-based distributions `/etc/supervisord.d/stockify-horizon.ini`):
+
+   ```bash
+   sudo cp /path/to/stockify/stockify-horizon.conf /etc/supervisor/conf.d/stockify-horizon.conf
+   ```
+
+2. Edit the copied file and replace both placeholders:
+   - `<PROJECT_DIR>` &rarr; your deployed Stockify root path (for example `/var/www/stockify`)
+   - `<LINUX_USER>` &rarr; the OS user running your web/PHP application (for example `www-data` or `deploy`)
+
+3. Ensure `<PROJECT_DIR>/storage/logs` exists and is writable by `<LINUX_USER>`:
+
+   ```bash
+   sudo chown -R <LINUX_USER>:<LINUX_USER> <PROJECT_DIR>/storage
+   ```
+
+4. Reload Supervisor's configuration and start Horizon:
+
+   ```bash
+   sudo supervisorctl reread
+   sudo supervisorctl update
+   sudo supervisorctl start stockify-horizon
+   ```
+
+### Checking Status, Viewing Logs & Deploying Updates
+
+```bash
+# Check Supervisor & Horizon status
+sudo supervisorctl status
+php artisan horizon:status
+
+# Tail Horizon logs
+tail -f <PROJECT_DIR>/storage/logs/horizon.log
+tail -f <PROJECT_DIR>/storage/logs/laravel.log
+
+# Gracefully restart Horizon after deploying code or changing .env / config/horizon.php
+php artisan horizon:terminate
+```
+
+`php artisan horizon:terminate` instructs Horizon to finish any currently executing jobs (such as an in-progress PDF render) and exit cleanly; Supervisor (`autorestart=true`) then immediately starts a fresh Horizon master process with the new code.
+
+> [!TIP]
+> If you previously configured [`stockify-worker.conf`](stockify-worker.conf) for `queue:work`, stop and remove that Supervisor config before enabling [`stockify-horizon.conf`](stockify-horizon.conf) so only Horizon manages your queue workers.
