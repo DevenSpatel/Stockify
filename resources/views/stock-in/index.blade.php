@@ -25,7 +25,6 @@
             method="POST"
             action="{{ route('stock-in.store') }}"
             class="space-y-6"
-            data-stock-movement-form
             data-disable-on-submit
             novalidate
         >

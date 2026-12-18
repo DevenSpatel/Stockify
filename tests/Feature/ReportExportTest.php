@@ -5,8 +5,11 @@ use App\Models\Product;
 use App\Models\StockTransaction;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Models\ValuationExport;
+use App\ValuationExportStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 uses(RefreshDatabase::class);
@@ -35,17 +38,23 @@ test('unauthenticated and non-admin users cannot access report or transaction ex
         fn (): string => route('reports.stock-in.export', ['format' => 'csv']),
         fn (): string => route('reports.stock-out.export', ['format' => 'csv']),
         fn (): string => route('stock-transactions.export', ['format' => 'csv']),
-        fn (): string => route('reports.valuation.export'),
     ];
 
     foreach ($routes as $urlBuilder) {
         $this->get($urlBuilder())->assertRedirect(route('login'));
     }
 
+    $this->post(route('reports.valuation.export'))->assertRedirect(route('login'));
+
     $nonAdmin = User::factory()->create(['is_admin' => false]);
 
     $this->actingAs($nonAdmin)
         ->get(route('reports.inventory.export', ['format' => 'csv']))
+        ->assertRedirect(route('login'));
+    $this->assertGuest();
+
+    $this->actingAs($nonAdmin)
+        ->post(route('reports.valuation.export'))
         ->assertRedirect(route('login'));
     $this->assertGuest();
 });
@@ -262,7 +271,7 @@ test('transaction history exports csv and excel respecting search, type, and dat
         ->not->toContain('TXN-OUT-02');
 });
 
-test('inventory valuation report exports valid pdf reflecting active filters', function () {
+test('inventory valuation report queues and exports valid pdf reflecting active filters', function () {
     $admin = User::factory()->admin()->create();
     $category = Category::factory()->create(['name' => 'Tools']);
     $otherCategory = Category::factory()->create(['name' => 'Packaging']);
@@ -285,17 +294,29 @@ test('inventory valuation report exports valid pdf reflecting active filters', f
         'quantity' => 10,
     ]);
 
-    $response = $this->actingAs($admin)->get(route('reports.valuation.export', [
+    $response = $this->actingAs($admin)->post(route('reports.valuation.export', [
         'category_id' => $category->id,
     ]));
 
-    $response->assertOk();
-    expect($response->headers->get('content-type'))->toContain('application/pdf')
-        ->and($response->headers->get('content-disposition'))->toContain('.pdf');
+    $response->assertRedirect(route('reports.valuation', ['category_id' => $category->id]));
 
-    $pdfContent = $response->getContent();
+    $export = ValuationExport::query()->latest('id')->firstOrFail();
+
+    expect($export->status)->toBe(ValuationExportStatus::Completed)
+        ->and($export->disk)->toBe('local')
+        ->and($export->file_path)->not->toBeNull();
+
+    $downloadResponse = $this->actingAs($admin)->get(route('reports.valuation.exports.download', $export));
+
+    $downloadResponse->assertOk();
+    expect($downloadResponse->headers->get('content-type'))->toContain('application/pdf')
+        ->and($downloadResponse->headers->get('content-disposition'))->toContain('.pdf');
+
+    $pdfContent = $downloadResponse->streamedContent();
     expect(substr($pdfContent, 0, 5))->toBe('%PDF-')
         ->and(strlen($pdfContent))->toBeGreaterThan(1000);
+
+    Storage::disk('local')->delete($export->file_path);
 });
 
 test('export handles larger datasets cleanly via streaming cursor', function () {

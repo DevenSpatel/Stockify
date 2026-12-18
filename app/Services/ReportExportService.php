@@ -13,6 +13,8 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder as BaseQueryBuilder;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -248,6 +250,56 @@ class ReportExportService
      */
     public function exportValuationPdf(array $filters): Response
     {
+        $payload = $this->generateValuationPdfPayload($filters);
+
+        return response($payload['contents'], 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$payload['filename'].'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /**
+     * Generate and store the Inventory Valuation PDF on the private filesystem disk.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{
+     *     disk: string,
+     *     path: string,
+     *     filename: string,
+     *     size: int,
+     * }
+     */
+    public function storeValuationPdf(array $filters, string $uuid, string $disk = 'local'): array
+    {
+        $payload = $this->generateValuationPdfPayload($filters);
+        $path = 'exports/valuation/'.$uuid.'.pdf';
+
+        $stored = Storage::disk($disk)->put($path, $payload['contents']);
+
+        if (! $stored) {
+            throw new RuntimeException("Failed to write valuation PDF export to disk [{$disk}] at [{$path}].");
+        }
+
+        return [
+            'disk' => $disk,
+            'path' => $path,
+            'filename' => $payload['filename'],
+            'size' => strlen($payload['contents']),
+        ];
+    }
+
+    /**
+     * Render the Inventory Valuation PDF payload using live valuation queries and filters.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{
+     *     filename: string,
+     *     contents: string,
+     * }
+     */
+    private function generateValuationPdfPayload(array $filters): array
+    {
         $dataset = $this->reportService->getInventoryValuationDataset($filters);
         $timezone = (string) config('app.timezone', 'UTC');
         $generatedAt = CarbonImmutable::now($timezone);
@@ -261,7 +313,7 @@ class ReportExportService
         $activeFilters = $this->resolveActiveFilterLabels($filters);
         $filename = 'stockify-inventory-valuation-'.$generatedAt->format('Ymd_His').'.pdf';
 
-        return Pdf::loadView('reports.pdf.valuation', [
+        $contents = Pdf::loadView('reports.pdf.valuation', [
             'products' => $products,
             'categoryBreakdown' => $dataset['category_breakdown'],
             'summary' => $dataset['summary'],
@@ -270,7 +322,12 @@ class ReportExportService
             'timezone' => $timezone,
         ])
             ->setPaper('a4', 'landscape')
-            ->download($filename);
+            ->output();
+
+        return [
+            'filename' => $filename,
+            'contents' => $contents,
+        ];
     }
 
     /**
@@ -346,12 +403,12 @@ class ReportExportService
     }
 
     /**
-     * Build human-readable filter labels for the PDF report header.
+     * Build human-readable filter labels for the PDF report header and export history.
      *
      * @param  array<string, mixed>  $filters
      * @return list<string>
      */
-    private function resolveActiveFilterLabels(array $filters): array
+    public function resolveActiveFilterLabels(array $filters): array
     {
         $labels = [];
 

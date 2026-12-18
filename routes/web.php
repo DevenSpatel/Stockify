@@ -55,7 +55,9 @@ Route::middleware(['auth', 'admin'])->group(function (): void {
         Route::get('/stock-movement', [ReportController::class, 'stockMovement'])->name('stock-movement');
         Route::get('/low-stock', [ReportController::class, 'lowStock'])->name('low-stock');
         Route::get('/valuation', [ReportController::class, 'valuation'])->name('valuation');
-        Route::get('/valuation/export', [ReportController::class, 'exportValuation'])->name('valuation.export');
+        Route::post('/valuation/export', [ReportController::class, 'exportValuation'])->name('valuation.export');
+        Route::get('/valuation/exports/{valuationExport}', [ReportController::class, 'valuationExportStatus'])->name('valuation.exports.show');
+        Route::get('/valuation/exports/{valuationExport}/download', [ReportController::class, 'downloadValuationExport'])->name('valuation.exports.download');
     });
 
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');

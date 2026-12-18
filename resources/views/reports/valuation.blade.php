@@ -9,12 +9,21 @@
         description="Estimated current inventory value based on on-hand quantities multiplied by catalog purchase and selling prices."
     >
         <x-slot:actions>
-            <a
-                href="{{ route('reports.valuation.export', request()->query()) }}"
-                class="inline-flex items-center rounded-md bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover"
-            >
-                Export PDF
-            </a>
+            <form method="POST" action="{{ route('reports.valuation.export') }}" data-disable-on-submit>
+                @csrf
+                @foreach (['search', 'product_id', 'category_id', 'supplier_id', 'stock_status'] as $filterKey)
+                    @if (($filters[$filterKey] ?? null) !== null && $filters[$filterKey] !== '')
+                        <input type="hidden" name="{{ $filterKey }}" value="{{ $filters[$filterKey] }}">
+                    @endif
+                @endforeach
+                <button
+                    type="submit"
+                    data-submit-button
+                    class="inline-flex items-center rounded-md bg-accent px-3.5 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover"
+                >
+                    Export PDF
+                </button>
+            </form>
             <a
                 href="{{ route('reports.inventory') }}"
                 class="inline-flex items-center rounded-md border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-surface-subtle"
@@ -181,4 +190,90 @@
             @endif
         @endif
     </section>
+
+    @if ($valuationExports->isNotEmpty())
+        <section aria-label="Queued Valuation PDF Exports" class="overflow-hidden rounded-lg border border-line bg-surface">
+            <div class="flex flex-col gap-1 border-b border-line bg-surface-subtle px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="text-sm font-semibold text-ink">Queued Valuation PDF Exports</h2>
+                    <p class="text-xs text-ink-muted">Generated PDF files are stored privately and remain accessible only to your administrator account.</p>
+                </div>
+                <span class="font-mono text-xs text-ink-subtle">Latest {{ $valuationExports->count() }} {{ \Illuminate\Support\Str::plural('request', $valuationExports->count()) }}</span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-line text-left text-sm">
+                    <thead class="bg-surface-subtle text-xs font-medium uppercase tracking-wider text-ink-muted">
+                        <tr>
+                            <th scope="col" class="px-5 py-3">Requested</th>
+                            <th scope="col" class="px-5 py-3">Scope / Filters</th>
+                            <th scope="col" class="px-5 py-3">Status</th>
+                            <th scope="col" class="px-5 py-3 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-line bg-surface">
+                        @foreach ($valuationExports as $export)
+                            @php
+                                $statusClasses = match ($export->status) {
+                                    \App\ValuationExportStatus::Completed => 'border-accent-border bg-accent-soft text-accent',
+                                    \App\ValuationExportStatus::Processing => 'border-warning-border bg-warning-soft text-warning',
+                                    \App\ValuationExportStatus::Failed => 'border-danger-border bg-danger-soft text-danger',
+                                    \App\ValuationExportStatus::Pending => 'border-line bg-surface-subtle text-ink-muted',
+                                };
+                                $isPolling = ! $export->status->isTerminal();
+                                $filterLabels = $export->getAttribute('filter_labels') ?? [];
+                            @endphp
+                            <tr
+                                data-valuation-export-row
+                                data-export-uuid="{{ $export->uuid }}"
+                                data-export-status="{{ $export->status->value }}"
+                                @if ($isPolling) data-status-url="{{ route('reports.valuation.exports.show', $export) }}" @endif
+                                class="transition-colors duration-150 hover:bg-surface-subtle/70"
+                            >
+                                <td class="whitespace-nowrap px-5 py-3.5 text-xs text-ink">
+                                    <div class="font-medium">{{ $export->created_at?->timezone(config('app.timezone', 'UTC'))->format('M j, Y g:i A') }}</div>
+                                    <div class="font-mono text-[11px] text-ink-subtle">{{ $export->uuid }}</div>
+                                </td>
+                                <td class="px-5 py-3.5 text-xs text-ink-muted">
+                                    @if (count($filterLabels) > 0)
+                                        {{ implode(' | ', $filterLabels) }}
+                                    @else
+                                        Full Catalog
+                                    @endif
+                                </td>
+                                <td class="px-5 py-3.5 text-xs">
+                                    <span
+                                        data-export-status-badge
+                                        class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium {{ $statusClasses }}"
+                                    >
+                                        {{ $export->status->label() }}
+                                    </span>
+                                    <p
+                                        data-export-error
+                                        class="mt-1 text-xs text-danger {{ $export->isFailed() && $export->error_message ? '' : 'hidden' }}"
+                                    >
+                                        {{ $export->error_message }}
+                                    </p>
+                                </td>
+                                <td data-export-action class="whitespace-nowrap px-5 py-3.5 text-right text-xs">
+                                    @if ($export->isCompleted())
+                                        <a
+                                            href="{{ route('reports.valuation.exports.download', $export) }}"
+                                            class="inline-flex items-center rounded-md border border-accent-border bg-accent-soft px-3 py-1.5 font-medium text-accent transition-colors duration-150 hover:bg-accent hover:text-white"
+                                        >
+                                            Download PDF
+                                        </a>
+                                    @elseif ($export->isFailed())
+                                        <span class="text-ink-subtle">Unavailable</span>
+                                    @else
+                                        <span class="text-ink-subtle">Generating...</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
 @endsection
